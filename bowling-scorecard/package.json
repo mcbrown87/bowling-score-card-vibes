@@ -37,6 +37,7 @@
     "test:integration": "cross-env NODE_OPTIONS= VSCODE_INSPECTOR_OPTIONS= jest --config jest.integration.config.mjs --runInBand",
     "test:coverage": "cross-env NODE_OPTIONS= VSCODE_INSPECTOR_OPTIONS= jest --runInBand --coverage --coverageProvider=v8 --coverageReporters=text --coverageReporters=text-summary --coverageReporters=html",
     "test:e2e": "playwright test",
+    "test:e2e:fullstack": "cross-env NODE_OPTIONS= VSCODE_INSPECTOR_OPTIONS= node scripts/run-fullstack-e2e.mjs",
     "test:e2e:headed": "playwright test --headed",
     "bootstrap:session": "cross-env NODE_OPTIONS= node scripts/bootstrap-dev-session.cjs",
     "queue:worker": "tsx src/server/workers/scoreEstimator.ts",
