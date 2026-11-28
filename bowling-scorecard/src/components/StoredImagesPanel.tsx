@@ -175,12 +175,6 @@ const teamControlStyles: CSSProperties = {
   minWidth: 0
 };
 
-const teamControlCompactStyles: CSSProperties = {
-  ...teamControlStyles,
-  display: 'flex',
-  justifyContent: 'flex-end'
-};
-
 const teamLabelStyles: CSSProperties = {
   display: 'block',
   marginBottom: '6px',
@@ -247,36 +241,6 @@ const teamErrorStyles: CSSProperties = {
   marginTop: '6px',
   color: '#fecaca',
   fontSize: '12px'
-};
-
-const teamPillButtonStyles: CSSProperties = {
-  width: '100%',
-  maxWidth: '158px',
-  minHeight: '34px',
-  padding: '7px 10px',
-  borderRadius: '999px',
-  border: '1px solid #475569',
-  backgroundColor: '#0f172a',
-  color: '#dbeafe',
-  cursor: 'pointer',
-  fontSize: '12px',
-  fontWeight: 700,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap'
-};
-
-const teamCompactEditorStyles: CSSProperties = {
-  position: 'absolute',
-  zIndex: 25,
-  top: 0,
-  right: 0,
-  width: 'min(292px, calc(100vw - 48px))',
-  padding: '8px',
-  borderRadius: '10px',
-  border: '1px solid #334155',
-  backgroundColor: '#020617',
-  boxShadow: '0 18px 36px rgba(2, 6, 23, 0.55)'
 };
 
 const carouselControlsStyles: CSSProperties = {
@@ -639,19 +603,11 @@ function TeamCombobox({
 }: TeamComboboxProps) {
   const [inputValue, setInputValue] = useState(value?.name ?? '');
   const [isOpen, setIsOpen] = useState(false);
-  const blurTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const optionsId = `${inputId}-options`;
 
   useEffect(() => {
     setInputValue(value?.name ?? '');
   }, [value?.id, value?.name]);
-
-  useEffect(() => {
-    return () => {
-      if (blurTimerRef.current) {
-        clearTimeout(blurTimerRef.current);
-      }
-    };
-  }, []);
 
   const trimmedInput = inputValue.trim().replace(/\s+/gu, ' ');
   const inputLookup = normalizeLookupName(inputValue);
@@ -676,135 +632,125 @@ function TeamCombobox({
     }
   };
 
-  if (compact && !isOpen) {
-    return (
-      <div style={teamControlCompactStyles}>
-        <button
-          type="button"
-          style={{
-            ...teamPillButtonStyles,
-            opacity: disabled ? 0.6 : 1,
-            cursor: disabled ? 'not-allowed' : 'pointer'
-          }}
-          disabled={disabled}
-          onClick={() => setIsOpen(true)}
-          aria-label={value ? `Team ${value.name}` : 'Add team'}
-          title={value ? `Team: ${value.name}` : 'Add team'}
-        >
-          {value ? `Team: ${value.name}` : 'Add team'}
-        </button>
-        {error && <div style={teamErrorStyles}>{error}</div>}
-      </div>
-    );
-  }
+  const mobileTargetStyles = compact ? { minHeight: '44px' } : undefined;
 
   return (
-    <div style={compact ? teamControlCompactStyles : teamControlStyles}>
-      <div style={compact ? teamCompactEditorStyles : undefined}>
-        <label htmlFor={inputId} style={teamLabelStyles}>
-          {label}
-        </label>
-        <div style={teamInputRowStyles}>
-          <input
-            id={inputId}
-            type="text"
-            role="combobox"
-            aria-expanded={isOpen}
-            aria-controls="image-team-options"
-            aria-autocomplete="list"
-            placeholder="No team"
-            value={inputValue}
+    <div
+      style={teamControlStyles}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setIsOpen(false);
+        }
+      }}
+    >
+      <label id={`${inputId}-label`} htmlFor={inputId} style={teamLabelStyles}>
+        {label}
+      </label>
+      <div style={teamInputRowStyles}>
+        <input
+          id={inputId}
+          type="text"
+          role="combobox"
+          aria-expanded={isOpen && !disabled}
+          aria-controls={isOpen && !disabled ? optionsId : undefined}
+          aria-autocomplete="list"
+          placeholder="No team"
+          value={inputValue}
+          disabled={disabled}
+          onFocus={() => setIsOpen(true)}
+          onClick={() => setIsOpen(true)}
+          onChange={(event) => {
+            setInputValue(event.target.value);
+            setIsOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitInput();
+            } else if (event.key === 'Escape') {
+              setInputValue(value?.name ?? '');
+              setIsOpen(false);
+            }
+          }}
+          style={{
+            ...teamInputStyles,
+            ...mobileTargetStyles,
+            opacity: disabled ? 0.6 : 1
+          }}
+        />
+        {value && (
+          <button
+            type="button"
+            aria-label="Clear team"
+            title="Clear team"
+            style={{
+              ...teamClearButtonStyles,
+              ...(compact ? { width: '44px' } : {}),
+              opacity: disabled ? 0.5 : 1,
+              cursor: disabled ? 'not-allowed' : 'pointer'
+            }}
             disabled={disabled}
-            onFocus={() => setIsOpen(true)}
-            onBlur={() => {
-              blurTimerRef.current = setTimeout(() => setIsOpen(false), 120);
-            }}
-            onChange={(event) => {
-              setInputValue(event.target.value);
-              setIsOpen(true);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                commitInput();
-              } else if (event.key === 'Escape') {
-                setInputValue(value?.name ?? '');
-                setIsOpen(false);
-              }
-            }}
-            style={{
-              ...teamInputStyles,
-              opacity: disabled ? 0.6 : 1
-            }}
-          />
-          {value && (
-            <button
-              type="button"
-              aria-label="Clear team"
-              title="Clear team"
-              style={{
-                ...teamClearButtonStyles,
-                opacity: disabled ? 0.5 : 1,
-                cursor: disabled ? 'not-allowed' : 'pointer'
-              }}
-              disabled={disabled}
-              onClick={onClearTeam}
-            >
-              x
-            </button>
-          )}
-        </div>
-        {isOpen && !disabled && (
-          <div
-            id="image-team-options"
-            role="listbox"
-            style={{
-              ...teamDropdownStyles,
-              ...(compact ? { position: 'static', marginTop: '8px', boxShadow: 'none' } : {})
+            onClick={() => {
+              setIsOpen(false);
+              onClearTeam();
             }}
           >
-            {visibleTeams.map((team) => (
-              <button
-                key={team.id}
-                type="button"
-                role="option"
-                aria-selected={team.id === value?.id}
-                style={teamOptionStyles}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  onSelectTeam(team.id);
-                  setIsOpen(false);
-                }}
-              >
-                {team.name}
-              </button>
-            ))}
-            {canCreate && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={false}
-                style={{
-                  ...teamOptionStyles,
-                  color: '#93c5fd',
-                  fontWeight: 700
-                }}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  onCreateTeam(trimmedInput);
-                  setIsOpen(false);
-                }}
-              >
-                Create {trimmedInput}
-              </button>
-            )}
-            {visibleTeams.length === 0 && !canCreate && (
-              <div style={{ ...metaStyles, padding: '8px 10px' }}>No teams found</div>
-            )}
-          </div>
+            x
+          </button>
         )}
-        {error && <div style={teamErrorStyles}>{error}</div>}
       </div>
+      {isOpen && !disabled && (
+        <div
+          id={optionsId}
+          aria-labelledby={`${inputId}-label`}
+          role="listbox"
+          style={{
+            ...teamDropdownStyles,
+            ...(compact ? { position: 'static', marginTop: '8px', boxShadow: 'none' } : {})
+          }}
+        >
+          {visibleTeams.map((team) => (
+            <button
+              key={team.id}
+              type="button"
+              role="option"
+              aria-selected={team.id === value?.id}
+              style={{ ...teamOptionStyles, ...mobileTargetStyles }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                onSelectTeam(team.id);
+                setIsOpen(false);
+              }}
+            >
+              {team.name}
+            </button>
+          ))}
+          {canCreate && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={false}
+              style={{
+                ...teamOptionStyles,
+                ...mobileTargetStyles,
+                color: '#93c5fd',
+                fontWeight: 700
+              }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                onCreateTeam(trimmedInput);
+                setIsOpen(false);
+              }}
+            >
+              Create {trimmedInput}
+            </button>
+          )}
+          {visibleTeams.length === 0 && !canCreate && (
+            <div style={{ ...metaStyles, padding: '8px 10px' }}>No teams found</div>
+          )}
+        </div>
+      )}
+      {error && <div style={teamErrorStyles}>{error}</div>}
     </div>
   );
 }
@@ -1389,12 +1335,13 @@ export function StoredImagesPanel({
               </div>
               {canEdit && onUpdateImageTeam && (
                 <div
+                  key={activeImage.id}
                   style={{
                     display: 'grid',
                     gridColumn: '1 / -1',
                     gridTemplateColumns:
                       isCompactLayout
-                        ? '72px repeat(2, minmax(0, 1fr))'
+                        ? 'minmax(0, 1fr)'
                         : 'minmax(220px, 260px) repeat(2, minmax(0, 1fr))',
                     gap: '8px',
                     alignItems: 'end',
