@@ -43,6 +43,17 @@ export const storedImageInclude = {
       name: true
     }
   },
+  leagueGameResult: {
+    include: {
+      points: {
+        orderBy: { pointIndex: 'asc' as const },
+        include: {
+          teamPlayer: { select: { id: true, name: true } },
+          opponentPlayer: { select: { id: true, name: true } }
+        }
+      }
+    }
+  },
   llmRequests: {
     orderBy: { createdAt: 'desc' as const },
     take: 5,
@@ -93,6 +104,27 @@ export const serializeStoredImage = (image: StoredImageWithRelations) => {
     team: image.team,
     opponentTeam: image.opponentTeam,
     isLeagueGame: image.isLeagueGame,
+    leagueResult: image.leagueGameResult
+      ? {
+          teamScore: image.leagueGameResult.teamScore,
+          opponentScore: image.leagueGameResult.opponentScore,
+          teamPoints: image.leagueGameResult.teamPoints,
+          opponentPoints: image.leagueGameResult.opponentPoints,
+          calculationVersion: image.leagueGameResult.calculationVersion,
+          calculatedAt: image.leagueGameResult.calculatedAt.toISOString(),
+          points: image.leagueGameResult.points.map((point) => ({
+            pointIndex: point.pointIndex,
+            kind: point.kind,
+            rank: point.rank,
+            teamScore: point.teamScore,
+            opponentScore: point.opponentScore,
+            teamPoints: point.teamPoints,
+            opponentPoints: point.opponentPoints,
+            teamPlayer: point.teamPlayer,
+            opponentPlayer: point.opponentPlayer
+          }))
+        }
+      : null,
     originalFileName: image.originalFileName,
     contentType: image.contentType,
     sizeBytes: image.sizeBytes,

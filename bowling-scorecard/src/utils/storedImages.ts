@@ -104,6 +104,7 @@ export const normalizeStoredImage = (
     team: normalizeTeam(image.team ?? null),
     opponentTeam: normalizeTeam(image.opponentTeam ?? null),
     isLeagueGame: Boolean(image.isLeagueGame),
+    leagueResult: image.leagueResult ?? null,
     originalFileName: image.originalFileName ?? null,
     contentType: image.contentType ?? null,
     sizeBytes:
@@ -253,7 +254,7 @@ export async function saveStoredGameCorrection(
   storedImageId: string,
   gameIndex: number,
   game: Game
-): Promise<StoredGameSummary> {
+): Promise<StoredGameSummary & { storedImage?: StoredImageSummary }> {
   const response = await fetch(`/api/stored-images/${storedImageId}/scores/${gameIndex}`, {
     method: 'PUT',
     headers: {
@@ -283,5 +284,6 @@ export async function saveStoredGameCorrection(
     throw new Error('Received invalid correction data from server');
   }
 
-  return normalized;
+  const storedImage = normalizeStoredImage(data.storedImage as StoredImagePayload);
+  return storedImage ? Object.assign(normalized, { storedImage }) : normalized;
 }

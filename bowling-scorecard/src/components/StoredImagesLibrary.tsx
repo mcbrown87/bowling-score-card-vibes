@@ -282,6 +282,9 @@ export function StoredImagesLibrary({
             if (image.id !== imageId) {
               return image;
             }
+            if (normalized.storedImage) {
+              return normalized.storedImage;
+            }
             return { ...image, games: upsertStoredGameByIndex(image.games, normalized) };
           })
         );

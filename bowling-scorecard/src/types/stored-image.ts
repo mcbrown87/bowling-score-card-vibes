@@ -7,6 +7,28 @@ export type BowlingTeamSummary = {
 
 export type TeamRosterStatusMap = Record<string, Record<string, boolean>>;
 
+export type LeagueGamePointResultSummary = {
+  pointIndex: number;
+  kind: 'PLAYER' | 'TEAM_TOTAL';
+  rank: number | null;
+  teamScore: number;
+  opponentScore: number;
+  teamPoints: number;
+  opponentPoints: number;
+  teamPlayer: { id: string; name: string } | null;
+  opponentPlayer: { id: string; name: string } | null;
+};
+
+export type LeagueGameResultSummary = {
+  teamScore: number;
+  opponentScore: number;
+  teamPoints: number;
+  opponentPoints: number;
+  calculationVersion: number;
+  calculatedAt: string;
+  points: LeagueGamePointResultSummary[];
+};
+
 export type StoredImageTeamUpdate = {
   teamId?: string | null;
   teamName?: string;
@@ -49,6 +71,7 @@ export type StoredImagePayload = {
   team?: BowlingTeamSummary | null;
   opponentTeam?: BowlingTeamSummary | null;
   isLeagueGame?: boolean;
+  leagueResult?: LeagueGameResultSummary | null;
   originalFileName?: string | null;
   contentType?: string | null;
   sizeBytes?: number | null;
@@ -65,6 +88,7 @@ export type StoredImageSummary = {
   team: BowlingTeamSummary | null;
   opponentTeam: BowlingTeamSummary | null;
   isLeagueGame: boolean;
+  leagueResult?: LeagueGameResultSummary | null;
   originalFileName: string | null;
   contentType: string | null;
   sizeBytes: number | null;

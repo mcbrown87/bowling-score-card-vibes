@@ -643,7 +643,24 @@ async function seedBootstrapData() {
     }
   }
 
+  const rebuildOutput = execFileSync(
+    path.resolve(packageRoot, 'node_modules/.bin/tsx'),
+    [
+      path.resolve(packageRoot, 'scripts/rebuild-league-game-results.ts'),
+      '--tenant-id',
+      tenantId,
+      '--object-key-prefix',
+      bootstrapPrefix
+    ],
+    {
+      cwd: packageRoot,
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: 'utf8'
+    }
+  ).trim();
+
   console.log(`Seeded ${bootstrapImageCount} bootstrap image${bootstrapImageCount === 1 ? '' : 's'} for ${bootstrapUser.email}.`);
+  console.log(rebuildOutput);
   console.log(
     `Seeded ${extraUsers.length} additional bootstrap user${extraUsers.length === 1 ? '' : 's'} (${extraUsers.map((extraUser) => extraUser.email).join(', ') || 'none'}).`
   );

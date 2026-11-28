@@ -14,7 +14,6 @@ import { LeagueGameSwitch } from './LeagueGameSwitch';
 import { useDesktopKeyboardMode } from '../utils/useDesktopKeyboardMode';
 import { useDesktopScoreCorrection } from '../utils/useDesktopScoreCorrection';
 import { createEmptyGame, getNextGameIndex } from '../utils/gameCreation';
-import { calculateLeaguePoints } from '../utils/leaguePoints';
 
 interface StoredImagesPanelProps {
   images: StoredImageSummary[];
@@ -127,8 +126,13 @@ const leaguePointsGridStyles: CSSProperties = {
 
 const leaguePointsWinnerStyles: CSSProperties = { color: '#86efac', fontWeight: 800 };
 
+const leaguePointLabel = (kind: 'PLAYER' | 'TEAM_TOTAL', rank: number | null) => {
+  if (kind === 'TEAM_TOTAL') return 'Team total';
+  return ['High game', '2nd game', '3rd game', '4th game'][(rank ?? 1) - 1] ?? 'Game';
+};
+
 function LeaguePoints({ image, inline = false }: { image: StoredImageSummary; inline?: boolean }) {
-  const breakdown = calculateLeaguePoints(image);
+  const breakdown = image.leagueResult;
   if (!breakdown || !image.team || !image.opponentTeam) return null;
 
   return (
@@ -140,24 +144,27 @@ function LeaguePoints({ image, inline = false }: { image: StoredImageSummary; in
       aria-label="League score breakdown"
     >
       <div style={{ ...leaguePointsGridStyles, paddingBottom: '9px', borderBottom: '1px solid #334155' }}>
-        <strong><small style={{ color: '#94a3b8' }}>TEAM 1</small><br />{image.team.name}<br /><span style={{ color: '#93c5fd' }}>{breakdown.homePoints} pts</span></strong>
-        <strong><small style={{ color: '#94a3b8' }}>TEAM 2</small><br />{image.opponentTeam.name}<br /><span style={{ color: '#93c5fd' }}>{breakdown.awayPoints} pts</span></strong>
+        <strong><small style={{ color: '#94a3b8' }}>TEAM 1</small><br />{image.team.name}<br /><span style={{ color: '#93c5fd' }}>{breakdown.teamPoints} pts</span></strong>
+        <strong><small style={{ color: '#94a3b8' }}>TEAM 2</small><br />{image.opponentTeam.name}<br /><span style={{ color: '#93c5fd' }}>{breakdown.opponentPoints} pts</span></strong>
       </div>
       <div role="table" aria-label={`${image.team.name} versus ${image.opponentTeam.name} point breakdown`}>
-        {breakdown.points.map((point) => (
-          <div role="row" key={point.label} style={{ ...leaguePointsGridStyles, paddingTop: '8px', fontSize: '13px' }}>
-            <span role="cell" aria-label={`Team 1 ${point.label}`} style={point.homePoints > point.awayPoints ? leaguePointsWinnerStyles : undefined}>
-              {point.label === 'Team total' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
-              {point.homePlayerName && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.homePlayerName} · </small>}
-              {point.homeScore} <small>({point.homePoints})</small>
+        {breakdown.points.map((point) => {
+          const label = leaguePointLabel(point.kind, point.rank);
+          return (
+          <div role="row" key={point.pointIndex} style={{ ...leaguePointsGridStyles, paddingTop: '8px', fontSize: '13px' }}>
+            <span role="cell" aria-label={`Team 1 ${label}`} style={point.teamPoints > point.opponentPoints ? leaguePointsWinnerStyles : undefined}>
+              {point.kind === 'TEAM_TOTAL' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
+              {point.teamPlayer && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.teamPlayer.name} · </small>}
+              {point.teamScore} <small>({point.teamPoints})</small>
             </span>
-            <span role="cell" aria-label={`Team 2 ${point.label}`} style={point.awayPoints > point.homePoints ? leaguePointsWinnerStyles : undefined}>
-              {point.label === 'Team total' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
-              {point.awayPlayerName && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.awayPlayerName} · </small>}
-              {point.awayScore} <small>({point.awayPoints})</small>
+            <span role="cell" aria-label={`Team 2 ${label}`} style={point.opponentPoints > point.teamPoints ? leaguePointsWinnerStyles : undefined}>
+              {point.kind === 'TEAM_TOTAL' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
+              {point.opponentPlayer && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.opponentPlayer.name} · </small>}
+              {point.opponentScore} <small>({point.opponentPoints})</small>
             </span>
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

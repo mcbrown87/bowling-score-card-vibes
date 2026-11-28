@@ -63,6 +63,40 @@ describe('StoredImagesPanel', () => {
       isLeagueGame: true,
       team: { id: 'home', name: 'Pin Pushers' },
       opponentTeam: { id: 'away', name: 'Spare Change' },
+      leagueResult: {
+        teamScore: 700,
+        opponentScore: 690,
+        teamPoints: 3.5,
+        opponentPoints: 1.5,
+        calculationVersion: 1,
+        calculatedAt: '2026-04-05T12:00:00.000Z',
+        points: [
+          [210, 200, 1, 0],
+          [180, 190, 0, 1],
+          [160, 160, 0.5, 0.5],
+          [150, 140, 1, 0]
+        ].map(([teamScore, opponentScore, teamPoints, opponentPoints], pointIndex) => ({
+          pointIndex,
+          kind: 'PLAYER' as const,
+          rank: pointIndex + 1,
+          teamScore,
+          opponentScore,
+          teamPoints,
+          opponentPoints,
+          teamPlayer: { id: `home-player-${pointIndex}`, name: `Home Player ${pointIndex + 1}` },
+          opponentPlayer: { id: `away-player-${pointIndex}`, name: `Away Player ${pointIndex + 1}` }
+        })).concat({
+          pointIndex: 4,
+          kind: 'TEAM_TOTAL' as const,
+          rank: null,
+          teamScore: 700,
+          opponentScore: 690,
+          teamPoints: 1,
+          opponentPoints: 0,
+          teamPlayer: null,
+          opponentPlayer: null
+        })
+      },
       games: [
         ...[210, 180, 160, 150].map((totalScore, gameIndex) => ({
           ...buildImageSummary().games[0], gameIndex, totalScore, playerName: `Home Player ${gameIndex + 1}`, team: { id: 'home', name: 'Pin Pushers' },

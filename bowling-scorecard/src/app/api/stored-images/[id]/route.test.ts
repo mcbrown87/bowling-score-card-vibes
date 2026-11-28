@@ -4,7 +4,15 @@ const storedImageFindUnique = jest.fn();
 const storedImageUpdate = jest.fn();
 const bowlingTeamFindUnique = jest.fn();
 const bowlingScoreUpdateMany = jest.fn();
-const transaction = jest.fn(async (operations: unknown[]) => Promise.all(operations));
+const bowlingScoreFindMany = jest.fn();
+const syncLeagueGameResult = jest.fn();
+const transactionClient = {
+  storedImage: { update: storedImageUpdate, findUnique: storedImageFindUnique },
+  bowlingScore: { findMany: bowlingScoreFindMany, updateMany: bowlingScoreUpdateMany }
+};
+const transaction = jest.fn(async (operation: (tx: typeof transactionClient) => unknown) =>
+  operation(transactionClient)
+);
 const findOrCreateTeamForName = jest.fn();
 const serializeStoredImage = jest.fn();
 const deleteObject = jest.fn();
@@ -86,6 +94,10 @@ jest.mock('@/server/services/bowlingTeams', () => ({
   findOrCreateTeamForName
 }));
 
+jest.mock('@/server/services/leagueGameResults', () => ({
+  syncLeagueGameResult
+}));
+
 jest.mock('@/server/serializers/storedImage', () => ({
   storedImageInclude: { include: 'relations' },
   serializeStoredImage
@@ -109,6 +121,7 @@ describe('/api/stored-images/[id] team assignment', () => {
     });
     storedImageFindUnique.mockResolvedValue({ id: 'image-1', tenantId: 'tenant-1' });
     storedImageUpdate.mockResolvedValue({ id: 'image-1' });
+    bowlingScoreFindMany.mockResolvedValue([]);
     serializeStoredImage.mockReturnValue({ id: 'image-1', team: null });
   });
 
@@ -240,18 +253,48 @@ describe('/api/stored-images/[id] team assignment', () => {
       teamId: 'team-1',
       opponentTeamId: 'team-2'
     });
+    bowlingScoreFindMany.mockResolvedValue([
+      { id: 'score-1', gameIndex: 0, teamId: 'team-1' },
+      { id: 'score-2', gameIndex: 4, teamId: null }
+    ]);
 
     const { PATCH } = await import('./route');
     const response = await PATCH(buildRequest({ opponentTeamId: 'team-2' }), context);
 
     expect(response.status).toBe(200);
     expect(bowlingScoreUpdateMany).toHaveBeenNthCalledWith(1, {
-      where: { storedImageId: 'image-1', gameIndex: { lt: 4 } },
+      where: { id: { in: ['score-1'] } },
       data: { teamId: 'team-1' }
     });
     expect(bowlingScoreUpdateMany).toHaveBeenNthCalledWith(2, {
-      where: { storedImageId: 'image-1', gameIndex: { gte: 4 } },
+      where: { id: { in: ['score-2'] } },
       data: { teamId: 'team-2' }
+    });
+  });
+
+  it('preserves an explicit score assignment when team metadata is saved', async () => {
+    storedImageFindUnique.mockResolvedValue({
+      id: 'image-1',
+      tenantId: 'tenant-1',
+      teamId: 'team-1',
+      opponentTeamId: 'team-2'
+    });
+    storedImageUpdate.mockResolvedValue({
+      id: 'image-1',
+      isLeagueGame: true,
+      teamId: 'team-1',
+      opponentTeamId: 'team-2'
+    });
+    bowlingScoreFindMany.mockResolvedValue([
+      { id: 'score-explicit', gameIndex: 6, teamId: 'team-1' }
+    ]);
+
+    const { PATCH } = await import('./route');
+    await PATCH(buildRequest({ isLeagueGame: true }), context);
+
+    expect(bowlingScoreUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['score-explicit'] } },
+      data: { teamId: 'team-1' }
     });
   });
 

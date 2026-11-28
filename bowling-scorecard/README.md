@@ -13,6 +13,15 @@ The app now persists users in Postgres via Prisma. To work locally:
 
 Migrations live in `prisma/migrations/` and the primary schema is `prisma/schema.prisma`.
 
+Persisted league results can be checked or rebuilt without changing score source data:
+
+```bash
+npm run league-results:audit
+npm run league-results:rebuild
+```
+
+Both commands accept `--tenant-id`, `--image-id`, and `--object-key-prefix` filters. The audit is read-only and exits nonzero when a valid league image is missing a result or a stored header/point row is stale.
+
 ### Production Data Proxy
 
 Keep `.env` pointed at local Docker services. When you intentionally need production data locally, start the Fly Managed Postgres proxy and use the explicit prod-data scripts:

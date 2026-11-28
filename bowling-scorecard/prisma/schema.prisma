@@ -18,41 +18,47 @@ enum TenantMembershipRole {
   MEMBER
 }
 
-model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String?
-  name         String?
-  image        String?
-  role         UserRole @default(USER)
-  activeTenantId String?
-  emailVerified DateTime? @db.Timestamptz(3)
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+enum LeagueGamePointKind {
+  PLAYER
+  TEAM_TOTAL
+}
 
-  accounts Account[]
-  sessions Session[]
-  storedImages StoredImage[]
-  players Player[]
-  bowlingTeams BowlingTeam[]
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String?
+  name           String?
+  image          String?
+  role           UserRole  @default(USER)
+  activeTenantId String?
+  emailVerified  DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  accounts          Account[]
+  sessions          Session[]
+  storedImages      StoredImage[]
+  players           Player[]
+  bowlingTeams      BowlingTeam[]
   tenantMemberships TenantMembership[]
-  activeTenant Tenant? @relation("ActiveTenant", fields: [activeTenantId], references: [id], onDelete: SetNull)
+  activeTenant      Tenant?            @relation("ActiveTenant", fields: [activeTenantId], references: [id], onDelete: SetNull)
 
   @@index([activeTenantId])
   @@map("users")
 }
 
 model Tenant {
-  id          String   @id @default(cuid())
-  name        String
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
-  memberships TenantMembership[]
-  storedImages StoredImage[]
-  players Player[]
-  bowlingTeams BowlingTeam[]
-  activeUsers User[] @relation("ActiveTenant")
+  memberships       TenantMembership[]
+  storedImages      StoredImage[]
+  players           Player[]
+  bowlingTeams      BowlingTeam[]
+  leagueGameResults LeagueGameResult[]
+  activeUsers       User[]             @relation("ActiveTenant")
 
   @@map("tenants")
 }
@@ -82,12 +88,14 @@ model BowlingTeam {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  storedImages StoredImage[] @relation("StoredImagePrimaryTeam")
-  opponentStoredImages StoredImage[] @relation("StoredImageOpponentTeam")
-  scores BowlingScore[]
-  rosterPlayerStatuses TeamRosterPlayerStatus[]
+  user                        User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant                      Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  storedImages                StoredImage[]            @relation("StoredImagePrimaryTeam")
+  opponentStoredImages        StoredImage[]            @relation("StoredImageOpponentTeam")
+  scores                      BowlingScore[]
+  rosterPlayerStatuses        TeamRosterPlayerStatus[]
+  leagueGameResultsAsTeam     LeagueGameResult[]       @relation("LeagueGameResultTeam")
+  leagueGameResultsAsOpponent LeagueGameResult[]       @relation("LeagueGameResultOpponentTeam")
 
   @@unique([tenantId, normalizedName])
   @@index([userId])
@@ -104,10 +112,12 @@ model Player {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  scores BowlingScore[]
-  teamRosterStatuses TeamRosterPlayerStatus[]
+  user                               User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant                             Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  scores                             BowlingScore[]
+  teamRosterStatuses                 TeamRosterPlayerStatus[]
+  leaguePointResultsAsTeamPlayer     LeagueGamePointResult[]  @relation("LeagueGamePointTeamPlayer")
+  leaguePointResultsAsOpponentPlayer LeagueGamePointResult[]  @relation("LeagueGamePointOpponentPlayer")
 
   @@unique([tenantId, normalizedName])
   @@index([userId])
@@ -123,8 +133,8 @@ model TeamRosterPlayerStatus {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime @updatedAt @db.Timestamptz(3)
 
-  team BowlingTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  team   BowlingTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, playerId])
   @@index([playerId])
@@ -137,12 +147,12 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refreshToken      String? @db.Text @map("refresh_token")
-  accessToken       String? @db.Text @map("access_token")
+  refreshToken      String? @map("refresh_token") @db.Text
+  accessToken       String? @map("access_token") @db.Text
   expiresAt         Int?    @map("expires_at")
   tokenType         String? @map("token_type")
   scope             String?
-  idToken           String? @db.Text @map("id_token")
+  idToken           String? @map("id_token") @db.Text
   sessionState      String? @map("session_state")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -188,12 +198,13 @@ model StoredImage {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  team BowlingTeam? @relation("StoredImagePrimaryTeam", fields: [teamId], references: [id], onDelete: SetNull)
-  opponentTeam BowlingTeam? @relation("StoredImageOpponentTeam", fields: [opponentTeamId], references: [id], onDelete: SetNull)
-  scores BowlingScore[]
-  llmRequests LLMRequest[]
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  team             BowlingTeam?      @relation("StoredImagePrimaryTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  opponentTeam     BowlingTeam?      @relation("StoredImageOpponentTeam", fields: [opponentTeamId], references: [id], onDelete: SetNull)
+  scores           BowlingScore[]
+  llmRequests      LLMRequest[]
+  leagueGameResult LeagueGameResult?
 
   @@unique([bucket, objectKey])
   @@index([userId])
@@ -220,38 +231,92 @@ model BowlingScore {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  storedImage StoredImage @relation(fields: [storedImageId], references: [id], onDelete: Cascade)
-  llmRequest LLMRequest? @relation(fields: [llmRequestId], references: [id], onDelete: SetNull)
-  player Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
-  team BowlingTeam? @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  storedImage                       StoredImage             @relation(fields: [storedImageId], references: [id], onDelete: Cascade)
+  llmRequest                        LLMRequest?             @relation(fields: [llmRequestId], references: [id], onDelete: SetNull)
+  player                            Player?                 @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  team                              BowlingTeam?            @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  leaguePointResultsAsTeamScore     LeagueGamePointResult[] @relation("LeagueGamePointTeamScore")
+  leaguePointResultsAsOpponentScore LeagueGamePointResult[] @relation("LeagueGamePointOpponentScore")
 
+  @@unique([storedImageId, gameIndex, isEstimate])
   @@index([storedImageId])
   @@index([llmRequestId])
   @@index([playerId])
   @@index([teamId])
-  @@unique([storedImageId, gameIndex, isEstimate])
   @@map("bowling_scores")
 }
 
-model LLMRequest {
-  id             String   @id @default(cuid())
-  storedImageId  String
-  promptId       String
-  provider       String
-  model          String?
-  startedAt      DateTime @default(now())
-  completedAt    DateTime?
-  durationMs     Int?
-  status         String
-  errorMessage   String?
-  rawRequest     Json?
-  rawResponse    Json?
-  rawText        String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+model LeagueGameResult {
+  storedImageId      String   @id
+  tenantId           String
+  teamId             String
+  opponentTeamId     String
+  teamScore          Int
+  opponentScore      Int
+  teamPoints         Float
+  opponentPoints     Float
+  calculationVersion Int      @default(1)
+  calculatedAt       DateTime @default(now()) @db.Timestamptz(3)
 
-  storedImage StoredImage @relation(fields: [storedImageId], references: [id], onDelete: Cascade)
-  prompt    Prompt     @relation(fields: [promptId], references: [id], onDelete: Restrict)
+  storedImage  StoredImage             @relation(fields: [storedImageId], references: [id], onDelete: Cascade)
+  tenant       Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  team         BowlingTeam             @relation("LeagueGameResultTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  opponentTeam BowlingTeam             @relation("LeagueGameResultOpponentTeam", fields: [opponentTeamId], references: [id], onDelete: Cascade)
+  points       LeagueGamePointResult[]
+
+  @@index([tenantId])
+  @@index([teamId])
+  @@index([opponentTeamId])
+  @@map("league_game_results")
+}
+
+model LeagueGamePointResult {
+  storedImageId          String
+  pointIndex             Int
+  kind                   LeagueGamePointKind
+  rank                   Int?
+  teamScore              Int
+  opponentScore          Int
+  teamPoints             Float
+  opponentPoints         Float
+  teamBowlingScoreId     String?
+  opponentBowlingScoreId String?
+  teamPlayerId           String?
+  opponentPlayerId       String?
+
+  result               LeagueGameResult @relation(fields: [storedImageId], references: [storedImageId], onDelete: Cascade)
+  teamBowlingScore     BowlingScore?    @relation("LeagueGamePointTeamScore", fields: [teamBowlingScoreId], references: [id], onDelete: Cascade)
+  opponentBowlingScore BowlingScore?    @relation("LeagueGamePointOpponentScore", fields: [opponentBowlingScoreId], references: [id], onDelete: Cascade)
+  teamPlayer           Player?          @relation("LeagueGamePointTeamPlayer", fields: [teamPlayerId], references: [id], onDelete: SetNull)
+  opponentPlayer       Player?          @relation("LeagueGamePointOpponentPlayer", fields: [opponentPlayerId], references: [id], onDelete: SetNull)
+
+  @@id([storedImageId, pointIndex])
+  @@index([teamBowlingScoreId])
+  @@index([opponentBowlingScoreId])
+  @@index([teamPlayerId])
+  @@index([opponentPlayerId])
+  @@map("league_game_point_results")
+}
+
+model LLMRequest {
+  id            String    @id @default(cuid())
+  storedImageId String
+  promptId      String
+  provider      String
+  model         String?
+  startedAt     DateTime  @default(now())
+  completedAt   DateTime?
+  durationMs    Int?
+  status        String
+  errorMessage  String?
+  rawRequest    Json?
+  rawResponse   Json?
+  rawText       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  storedImage StoredImage    @relation(fields: [storedImageId], references: [id], onDelete: Cascade)
+  prompt      Prompt         @relation(fields: [promptId], references: [id], onDelete: Restrict)
   scores      BowlingScore[]
 
   @@index([storedImageId])
@@ -281,7 +346,7 @@ model AppConfig {
 }
 
 model ModelArtifact {
-  id                     String        @id @default(cuid())
+  id                     String    @id @default(cuid())
   name                   String
   version                String
   architecture           String
@@ -291,12 +356,12 @@ model ModelArtifact {
   datasetImageCount      Int?
   datasetCorrectionCount Int?
   metrics                Json?
-  isActive               Boolean       @default(false)
+  isActive               Boolean   @default(false)
   activatedAt            DateTime?
-  createdAt              DateTime      @default(now())
-  updatedAt              DateTime      @default(now()) @updatedAt
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @default(now()) @updatedAt
 
-  @@index([isActive])
   @@unique([name, version])
+  @@index([isActive])
   @@map("model_artifacts")
 }

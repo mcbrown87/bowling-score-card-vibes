@@ -6,6 +6,7 @@ import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
 import { deleteObject } from '@/server/storage/client';
 import { findOrCreateTeamForName } from '@/server/services/bowlingTeams';
+import { syncLeagueGameResult } from '@/server/services/leagueGameResults';
 import { serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
 
 export const dynamic = 'force-dynamic';
@@ -135,40 +136,57 @@ export async function PATCH(request: Request, context: RouteContext) {
       ...(parsed.isLeagueGame !== undefined ? { isLeagueGame: parsed.isLeagueGame } : {})
     };
 
-    const updated = await prisma.storedImage.update({
-      where: { id: storedImage.id },
-      data,
-      include: storedImageInclude
-    });
-
-    const isLeagueGame = parsed.isLeagueGame ?? updated.isLeagueGame;
-    let shouldRefreshScores = false;
-    if (isLeagueGame && updated.teamId && updated.opponentTeamId) {
-      await prisma.$transaction([
-        prisma.bowlingScore.updateMany({
-          where: { storedImageId: updated.id, gameIndex: { lt: 4 } },
-          data: { teamId: updated.teamId }
-        }),
-        prisma.bowlingScore.updateMany({
-          where: { storedImageId: updated.id, gameIndex: { gte: 4 } },
-          data: { teamId: updated.opponentTeamId }
-        })
-      ]);
-      shouldRefreshScores = true;
-    } else if (parsed.isLeagueGame === false) {
-      await prisma.bowlingScore.updateMany({
-        where: { storedImageId: updated.id },
-        data: { teamId: null }
+    const responseImage = await prisma.$transaction(async (tx) => {
+      const updated = await tx.storedImage.update({
+        where: { id: storedImage.id },
+        data,
+        include: storedImageInclude
       });
-      shouldRefreshScores = true;
-    }
 
-    const responseImage = shouldRefreshScores
-      ? (await prisma.storedImage.findUnique({
+      const isLeagueGame = parsed.isLeagueGame ?? updated.isLeagueGame;
+      if (isLeagueGame && updated.teamId && updated.opponentTeamId) {
+        const scores = await tx.bowlingScore.findMany({
+          where: { storedImageId: updated.id },
+          select: { id: true, gameIndex: true, teamId: true }
+        });
+        const assignedScoreIds = scores.reduce<Record<string, string[]>>((assignments, score) => {
+          const assignedTeamId =
+            storedImage.teamId && score.teamId === storedImage.teamId
+              ? updated.teamId
+              : storedImage.opponentTeamId && score.teamId === storedImage.opponentTeamId
+                ? updated.opponentTeamId
+                : score.teamId ??
+                  (score.gameIndex < 4 ? updated.teamId : updated.opponentTeamId);
+          if (
+            typeof assignedTeamId === 'string' &&
+            (assignedTeamId === updated.teamId || assignedTeamId === updated.opponentTeamId)
+          ) {
+            (assignments[assignedTeamId] ??= []).push(score.id);
+          }
+          return assignments;
+        }, {});
+
+        for (const [assignedTeamId, scoreIds] of Object.entries(assignedScoreIds)) {
+          await tx.bowlingScore.updateMany({
+            where: { id: { in: scoreIds } },
+            data: { teamId: assignedTeamId }
+          });
+        }
+      } else if (parsed.isLeagueGame === false) {
+        await tx.bowlingScore.updateMany({
+          where: { storedImageId: updated.id },
+          data: { teamId: null }
+        });
+      }
+
+      await syncLeagueGameResult(tx, updated.id);
+      return (
+        (await tx.storedImage.findUnique({
           where: { id: updated.id },
           include: storedImageInclude
         })) ?? updated
-      : updated;
+      );
+    });
 
     return NextResponse.json({
       success: true,

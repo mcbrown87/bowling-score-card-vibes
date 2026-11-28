@@ -3,6 +3,10 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
+import {
+  lockLeagueGameSource,
+  syncLeagueGameResult
+} from '@/server/services/leagueGameResults';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,8 +46,13 @@ export async function DELETE(_request: Request, context: RouteContext) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
 
-    const deleted = await prisma.bowlingScore.deleteMany({
-      where: { storedImageId }
+    const deleted = await prisma.$transaction(async (tx) => {
+      await lockLeagueGameSource(tx, storedImageId);
+      const result = await tx.bowlingScore.deleteMany({
+        where: { storedImageId }
+      });
+      await syncLeagueGameResult(tx, storedImageId);
+      return result;
     });
 
     return NextResponse.json({

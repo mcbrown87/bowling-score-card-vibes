@@ -6,6 +6,11 @@ import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
 import { findOrCreatePlayerForName } from '@/server/services/players';
+import {
+  lockLeagueGameSource,
+  syncLeagueGameResult
+} from '@/server/services/leagueGameResults';
+import { serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,15 +87,15 @@ export async function PUT(request: Request, context: RouteContext) {
       );
     }
 
-    const existing = await prisma.bowlingScore.findFirst({
-      where: {
-        storedImageId,
-        gameIndex,
-        isEstimate: false
-      }
-    });
-
     const correction = await prisma.$transaction(async (tx) => {
+      await lockLeagueGameSource(tx, storedImageId);
+      const existing = await tx.bowlingScore.findFirst({
+        where: {
+          storedImageId,
+          gameIndex,
+          isEstimate: false
+        }
+      });
       const player = await findOrCreatePlayerForName(
         tx,
         tenantAccess.tenantId,
@@ -107,39 +112,44 @@ export async function PUT(request: Request, context: RouteContext) {
         provider: 'manual-correction'
       };
 
-      if (existing) {
-        return tx.bowlingScore.update({
-          where: { id: existing.id },
-          data,
-          include: {
-            player: {
-              select: {
-                id: true,
-                name: true
-              }
-            },
-            team: { select: { id: true, name: true } }
-          }
-        });
-      }
-
-      return tx.bowlingScore.create({
-        data: {
-          storedImageId,
-          gameIndex,
-          ...data,
-          isEstimate: false
-        },
-        include: {
-          player: {
-            select: {
-              id: true,
-              name: true
+      const saved = existing
+        ? await tx.bowlingScore.update({
+            where: { id: existing.id },
+            data,
+            include: {
+              player: {
+                select: {
+                  id: true,
+                  name: true
+                }
+              },
+              team: { select: { id: true, name: true } }
             }
-          },
-          team: { select: { id: true, name: true } }
-        }
-      });
+          })
+        : await tx.bowlingScore.create({
+            data: {
+              storedImageId,
+              gameIndex,
+              ...data,
+              isEstimate: false
+            },
+            include: {
+              player: {
+                select: {
+                  id: true,
+                  name: true
+                }
+              },
+              team: { select: { id: true, name: true } }
+            }
+          });
+      await syncLeagueGameResult(tx, storedImageId);
+      return saved;
+    });
+
+    const refreshedImage = await prisma.storedImage.findUnique({
+      where: { id: storedImageId },
+      include: storedImageInclude
     });
 
     return NextResponse.json({
@@ -155,7 +165,8 @@ export async function PUT(request: Request, context: RouteContext) {
         totalScore: correction.totalScore,
         frames: correction.frames,
         tenthFrame: correction.tenthFrame
-      }
+      },
+      storedImage: refreshedImage ? serializeStoredImage(refreshedImage) : null
     });
   } catch (error) {
     return NextResponse.json(

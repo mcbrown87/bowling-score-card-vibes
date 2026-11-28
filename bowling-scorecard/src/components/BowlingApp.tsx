@@ -377,7 +377,13 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
   const persistStoredImageCorrection = useCallback(
     async (imageId: string, gameIndex: number, updatedGame: Game) => {
       const normalized = await saveStoredGameCorrection(imageId, gameIndex, updatedGame);
-      applyStoredImageGameUpdate(imageId, normalized);
+      if (normalized.storedImage) {
+        setStoredImages((prev) =>
+          prev.map((image) => (image.id === imageId ? normalized.storedImage! : image))
+        );
+      } else {
+        applyStoredImageGameUpdate(imageId, normalized);
+      }
     },
     [applyStoredImageGameUpdate]
   );

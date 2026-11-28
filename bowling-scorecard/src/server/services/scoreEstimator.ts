@@ -13,6 +13,10 @@ import { normalizeImageDataUrl } from '@/server/utils/image';
 import { logger } from '@/server/utils/logger';
 import { readStorageBodyToBuffer } from '@/server/utils/storageBody';
 import { findOrCreatePlayerForName } from '@/server/services/players';
+import {
+  lockLeagueGameSource,
+  syncLeagueGameResult
+} from '@/server/services/leagueGameResults';
 
 export const INCLUDE_LLM_RAW = process.env.INCLUDE_LLM_RAW === 'true';
 const BASE_PROMPT_VERSION = process.env.BOWLING_PROMPT_VERSION ?? 'bowling-v3-exhaustive';
@@ -133,6 +137,7 @@ export const processScoreEstimatorJob = async ({
     });
 
     await prisma.$transaction(async (tx) => {
+      await lockLeagueGameSource(tx, storedImage.id);
       await tx.bowlingScore.deleteMany({
         where: { storedImageId: storedImage.id, isEstimate: true }
       });
@@ -167,6 +172,8 @@ export const processScoreEstimatorJob = async ({
           }
         });
       }
+
+      await syncLeagueGameResult(tx, storedImage.id);
     });
 
     logger.info('Regenerated bowling scores for stored image', {
