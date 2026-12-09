@@ -771,6 +771,101 @@ describe('PlayerGamesBrowser', () => {
     );
   });
 
+  it('counts only the sole missed first-ball strikes on the player’s own team', async () => {
+    const page = buildStoredImagesPage();
+    const team = { id: 'home', name: 'Home' };
+    const opponentTeam = { id: 'away', name: 'Away' };
+    const makeGame = (name: string, gameIndex: number, strikes: number[]) => {
+      const game = buildGame(name, Array(10).fill(150));
+      const strike = { rolls: [{ pins: 10 }], isStrike: true, isSpare: false };
+      return {
+        ...game,
+        gameIndex,
+        team: gameIndex < 3 ? team : opponentTeam,
+        frames: game.frames.map((frame, index) => strikes.includes(index + 1) ? strike : frame),
+        tenthFrame: strikes.includes(10) ? { ...strike, score: 150 } : {
+          rolls: [{ pins: 9 }, { pins: 1 }, { pins: 10 }], isStrike: false, isSpare: true, score: 150
+        }
+      };
+    };
+    mockedLoadStoredImages.mockResolvedValue({
+      ...page,
+      totalImages: 2,
+      images: [
+        {
+          ...page.images[0],
+          team,
+          opponentTeam,
+          isLeagueGame: true,
+          games: [
+            makeGame('Alice', 0, [2, 4]),
+            makeGame('Bob', 1, [1, 2, 10]),
+            makeGame('Carol', 2, [1, 2, 3, 4, 10]),
+            makeGame('Drew', 3, [])
+          ]
+        },
+        {
+          ...page.images[1],
+          team,
+          opponentTeam: null,
+          isLeagueGame: false,
+          games: [makeGame('Alice', 0, []), makeGame('Bob', 1, [1])]
+        }
+      ]
+    });
+
+    const { unmount } = render(<PlayerGamesBrowser />);
+    await screen.findByText(/Viewing Alice/);
+    expect(screen.getByText('Beer frames: 2')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Timeline metric'), { target: { value: 'beerFrames' } });
+
+    const chart = screen.getByRole('img', { name: 'Beer frames over time' });
+    expect(within(chart).getByText(/alice-1\.jpg • Beer frames 2/)).toBeInTheDocument();
+    expect(within(chart).getByText('alice-2.jpg • Beer frames N/A')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Games shown'), { target: { value: '1' } });
+    expect(screen.getByText('Beer frames: N/A')).toBeVisible();
+
+    unmount();
+    render(<PlayerGamesBrowser mode="teams" />);
+    fireEvent.change(await screen.findByLabelText('Timeline metric'), { target: { value: 'beerFrames' } });
+
+    const teamChart = screen.getByRole('img', { name: 'Beer frames over time' });
+    expect(within(teamChart).getByText(/alice-1\.jpg • Beer frames 3/)).toBeInTheDocument();
+    expect(within(teamChart).getByText('alice-2.jpg • Beer frames N/A')).toBeInTheDocument();
+  });
+
+  it.each([
+    { name: 'legacy league lineups', hasOpponent: true, hasMissingRoll: false, expected: 1 },
+    { name: 'league lineups with an unknown opponent', hasOpponent: false, hasMissingRoll: false, expected: 'N/A' },
+    { name: 'lineups with missing first balls', hasOpponent: true, hasMissingRoll: true, expected: 'N/A' }
+  ])('handles $name in the team beer-frame timeline', async ({ hasOpponent, hasMissingRoll, expected }) => {
+    const page = buildStoredImagesPage();
+    const team = { id: 'home', name: 'Home' };
+    const opponentTeam = hasOpponent ? { id: 'away', name: 'Visitors' } : null;
+    const games = ['Alice', 'Bob', 'Carol', 'Drew', 'Emma', 'Finn', 'Grace', 'Hank'].map((name, gameIndex) => {
+      const game = buildGame(name, Array(10).fill(150));
+      if (gameIndex >= 1 && gameIndex <= 3) {
+        game.frames[0] = { ...game.frames[0], rolls: [{ pins: 10 }], isStrike: true };
+      }
+      if (gameIndex === 2 && hasMissingRoll) {
+        game.frames[1] = { ...game.frames[1], rolls: [] };
+      }
+      return { ...game, gameIndex, team: null };
+    });
+    mockedLoadStoredImages.mockResolvedValue({
+      ...page,
+      totalImages: 1,
+      images: [{ ...page.images[0], team, opponentTeam, isLeagueGame: true, games }]
+    });
+
+    render(<PlayerGamesBrowser mode="teams" />);
+    fireEvent.change(await screen.findByLabelText('Timeline metric'), { target: { value: 'beerFrames' } });
+
+    const chart = screen.getByRole('img', { name: 'Beer frames over time' });
+    expect(within(chart).getByText(new RegExp(`alice-1\\.jpg • Beer frames ${expected}\\b`))).toBeInTheDocument();
+  });
+
   it('shows a frame trend preview on hover for hover-capable layouts', async () => {
     render(<PlayerGamesBrowser />);
 

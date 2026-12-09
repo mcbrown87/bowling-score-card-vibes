@@ -120,6 +120,7 @@ type TimelineMetricKey =
   | 'splitCount'
   | 'firstBallAverage'
   | 'openFrames'
+  | 'beerFrames'
   | 'longestStrikeRun';
 
 type TimelineMetricDefinition = {
@@ -182,6 +183,16 @@ const timelineMetrics: Record<TimelineMetricKey, TimelineMetricDefinition> = {
     label: 'Open frames',
     shortLabel: 'Open frames',
     ariaLabel: 'Open frames over time',
+    domain: [0, 10],
+    formatRaw: (value) => String(Math.round(value)),
+    formatAverage: oneDecimal,
+    formatStdDev: oneDecimal,
+    formatTick: (value) => String(Math.round(value))
+  },
+  beerFrames: {
+    label: 'Beer frames',
+    shortLabel: 'Beer frames',
+    ariaLabel: 'Beer frames over time',
     domain: [0, 10],
     formatRaw: (value) => String(Math.round(value)),
     formatAverage: oneDecimal,
@@ -309,18 +320,21 @@ const getGameScore = (game: StoredGameSummary) => {
   return Math.max(totalScore, finalFrameScore);
 };
 
-const getImageTeamGames = (image: StoredImageSummary, teamId: string) =>
-  image.games.filter((game, index) => {
-    if (game.team) {
-      return game.team.id === teamId;
-    }
+const getImageGameTeamId = (image: StoredImageSummary, game: StoredGameSummary, index: number) => {
+  const assignedTeamId = game.team?.id ?? game.teamId;
+  if (assignedTeamId) {
+    return assignedTeamId;
+  }
 
-    if (image.isLeagueGame && image.opponentTeam) {
-      return index < 4 ? image.team?.id === teamId : image.opponentTeam.id === teamId;
-    }
+  if (image.isLeagueGame && image.opponentTeam && index >= 4) {
+    return image.opponentTeam.id;
+  }
 
-    return image.team?.id === teamId;
-  });
+  return image.team?.id ?? null;
+};
+
+const getImageTeamGames = (image: StoredImageSummary, teamId: string | null) =>
+  image.games.filter((game, index) => getImageGameTeamId(image, game, index) === teamId);
 
 const getImageTeamScore = (games: StoredGameSummary[]) =>
   games.reduce((sum, game) => sum + getGameScore(game), 0);
@@ -333,6 +347,39 @@ const getGamePlayerName = (game: StoredGameSummary) =>
 const getGamePlayerKey = (game: StoredGameSummary) => {
   const playerName = getGamePlayerName(game);
   return game.player?.id ?? `name:${normalizePlayerLookupName(playerName)}`;
+};
+
+const getBeerFrames = ({ game, games, image }: PlayerGameEntry, mode: GamesBrowserMode) => {
+  const hasUnassignedLeagueRows = image.isLeagueGame &&
+    (!image.team || !image.opponentTeam) &&
+    image.games.some((row) => !(row.team?.id ?? row.teamId));
+  if (hasUnassignedLeagueRows) {
+    return null;
+  }
+
+  const lineup = mode === 'teams'
+    ? games
+    : getImageTeamGames(image, getImageGameTeamId(image, game, image.games.indexOf(game)));
+  if (lineup.length < 3) {
+    return null;
+  }
+
+  let beerFrames = 0;
+  for (let frameIndex = 0; frameIndex < 10; frameIndex += 1) {
+    const firstBalls = lineup.map((row) => {
+      const frame = frameIndex === 9 ? row.tenthFrame : row.frames[frameIndex];
+      return frame?.rolls?.[0]?.pins;
+    });
+    if (firstBalls.some((pins) => !Number.isInteger(pins) || pins < 0 || pins > 10)) {
+      return null;
+    }
+
+    const misses = lineup.filter((_, index) => firstBalls[index] !== 10);
+    if (misses.length === 1 && (mode === 'teams' || misses[0] === game)) {
+      beerFrames += 1;
+    }
+  }
+  return beerFrames;
 };
 
 const pageStyles: CSSProperties = {
@@ -1298,6 +1345,21 @@ export function PlayerGamesBrowser({
     };
   }, [selectedPlayerGroup, visiblePlayerGames]);
 
+  const beerFrameStats = useMemo(() => {
+    const countsByGame = new Map<string, number>();
+    let total: number | null = null;
+
+    for (const entry of visiblePlayerGames) {
+      const count = getBeerFrames(entry, mode);
+      if (count !== null) {
+        countsByGame.set(entry.key, count);
+        total = (total ?? 0) + count;
+      }
+    }
+
+    return { countsByGame, total };
+  }, [mode, visiblePlayerGames]);
+
   const selectedTeamInsights = useMemo(() => {
     if (mode !== 'teams' || !selectedPlayerGroup) {
       return null;
@@ -1457,6 +1519,7 @@ export function PlayerGamesBrowser({
           splitCount: mode === 'teams' ? stats.splitLeavesPerPlayer : stats.splitLeaves,
           firstBallAverage: stats.firstBallAverage,
           openFrames: mode === 'teams' ? stats.openFramesPerPlayer : stats.openFrames,
+          beerFrames: beerFrameStats.countsByGame.get(entry.key) ?? null,
           longestStrikeRun: stats.longestStrikeRun
         };
         return {
@@ -1470,7 +1533,7 @@ export function PlayerGamesBrowser({
           isEstimate: showScoreEstimateStatus && Boolean(entry.game.isEstimate)
         };
       });
-  }, [mode, selectedPlayerGroup, showScoreEstimateStatus, timelineMetricKey, visiblePlayerGames]);
+  }, [beerFrameStats, mode, selectedPlayerGroup, showScoreEstimateStatus, timelineMetricKey, visiblePlayerGames]);
 
   const activeTimelineMetrics = mode === 'teams' ? teamTimelineMetrics : timelineMetrics;
   const timelineMetric = activeTimelineMetrics[timelineMetricKey];
@@ -1711,6 +1774,9 @@ export function PlayerGamesBrowser({
                         : `${splitStats.percentage.toFixed(1)}%`})
                     </span>
                   )}
+                  {mode === 'players' && (
+                    <span style={badgeStyles}>Beer frames: {beerFrameStats.total ?? 'N/A'}</span>
+                  )}
                 </div>
 
                 {selectedTeamInsights && (
@@ -1895,12 +1961,18 @@ export function PlayerGamesBrowser({
                         value={timelineMetricKey}
                         onChange={(event) => setTimelineMetricKey(event.target.value as TimelineMetricKey)}
                       >
-                        {(Object.entries(activeTimelineMetrics) as Array<[TimelineMetricKey, TimelineMetricDefinition]>).map(
-                          ([key, definition]) => <option key={key} value={key}>{definition.label}</option>
-                        )}
+                        {Object.entries(activeTimelineMetrics)
+                          .map(([key, definition]) => <option key={key} value={key}>{definition.label}</option>)}
                       </select>
                     </label>
                   </div>
+                  {timelineMetricKey === 'beerFrames' && (
+                    <p style={hintTextStyles}>
+                      {mode === 'teams'
+                        ? 'A beer frame counts when at least three players bowl for the team and exactly one misses a first-ball strike.'
+                        : 'A beer frame counts when the team has at least three players and this player is the only one who misses a first-ball strike.'}
+                    </p>
+                  )}
                   <div style={chartLegendStyles}>
                     <span style={lineLegendItemStyles}>
                       <button
