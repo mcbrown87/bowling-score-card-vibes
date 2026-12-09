@@ -59,6 +59,7 @@ model Tenant {
   bowlingTeams      BowlingTeam[]
   leagueGameResults LeagueGameResult[]
   activeUsers       User[]             @relation("ActiveTenant")
+  invites           TenantInvite[]
 
   @@map("tenants")
 }
@@ -364,4 +365,15 @@ model ModelArtifact {
   @@unique([name, version])
   @@index([isActive])
   @@map("model_artifacts")
+}
+
+model TenantInvite {
+  tokenHash  String    @id
+  tenantId   String
+  expiresAt  DateTime  @db.Timestamptz(3)
+  redeemedAt DateTime? @db.Timestamptz(3)
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_invites")
 }

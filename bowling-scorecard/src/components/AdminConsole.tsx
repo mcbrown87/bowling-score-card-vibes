@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CheckCircle2, Plus, RefreshCw, Trash2, UserPlus, Users } from 'lucide-react';
 
+import { TenantInviteControls } from './TenantInviteControls';
+
 type RuntimeSettings = {
   activeProvider: 'anthropic' | 'openai' | 'local' | 'stub';
   openaiModel: string;
@@ -819,6 +821,12 @@ export function AdminConsole({
                     </p>
                   </div>
                 </div>
+                <TenantInviteControls
+                  key={selectedTenant.id}
+                  tenantId={selectedTenant.id}
+                  buttonStyle={subtleButtonStyle}
+                  disabledButtonStyle={disabledButtonStyle}
+                />
                 <div
                   style={{
                     alignItems: 'end',

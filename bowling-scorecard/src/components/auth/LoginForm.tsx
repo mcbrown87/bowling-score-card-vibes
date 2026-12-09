@@ -56,10 +56,10 @@ export function LoginForm({ initialError }: LoginFormProps) {
     <form onSubmit={handleSubmit} className="auth-form">
       <h1>Log In</h1>
       <label htmlFor="email">Email</label>
-      <input id="email" name="email" type="email" required placeholder="you@example.com" />
+      <input id="email" name="email" type="email" autoComplete="username" required placeholder="you@example.com" />
 
       <label htmlFor="password">Password</label>
-      <input id="password" name="password" type="password" required minLength={8} />
+      <input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
 
       {error && <p className="auth-error">{error}</p>}
 

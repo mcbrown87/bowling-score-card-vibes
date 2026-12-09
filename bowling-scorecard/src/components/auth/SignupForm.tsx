@@ -4,7 +4,7 @@ import { FormEvent, useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 
-export function SignupForm() {
+export function SignupForm({ invite, tenantName }: { invite?: string; tenantName?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
@@ -16,6 +16,7 @@ export function SignupForm() {
 
     const formData = new FormData(event.currentTarget);
     const payload = {
+      invite,
       name: formData.get('name')?.toString() ?? '',
       email: formData.get('email')?.toString() ?? '',
       password: formData.get('password')?.toString() ?? ''
@@ -54,14 +55,15 @@ export function SignupForm() {
   return (
     <form onSubmit={handleSubmit} className="auth-form">
       <h1>Create Account</h1>
+      {tenantName && <p>Join {tenantName} with read-only access.</p>}
       <label htmlFor="name">Name</label>
-      <input id="name" name="name" type="text" required />
+      <input id="name" name="name" type="text" autoComplete="name" required />
 
       <label htmlFor="email">Email</label>
-      <input id="email" name="email" type="email" required placeholder="you@example.com" />
+      <input id="email" name="email" type="email" autoComplete="username" required placeholder="you@example.com" />
 
-      <label htmlFor="password">Password</label>
-      <input id="password" name="password" type="password" required minLength={8} />
+      <label htmlFor="new-password">Password</label>
+      <input id="new-password" name="password" type="password" autoComplete="new-password" required minLength={8} />
 
       {error && <p className="auth-error">{error}</p>}
 
