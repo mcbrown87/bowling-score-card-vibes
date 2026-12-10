@@ -10,8 +10,11 @@ if [ ! -d "$app_dir" ]; then
   exit 1
 fi
 
-echo "pre-commit: running unit tests"
-(cd "$app_dir" && env -u NODE_OPTIONS npm test -- --runInBand)
+echo "pre-commit: running ESLint"
+(cd "$app_dir" && env -u NODE_OPTIONS npm run lint)
+
+echo "pre-commit: running unit tests with coverage"
+(cd "$app_dir" && env -u NODE_OPTIONS npm run test:coverage)
 
 echo "pre-commit: running PostgreSQL and Redis integration tests"
 (cd "$app_dir" && env -u NODE_OPTIONS npm run test:integration)
@@ -21,3 +24,6 @@ echo "pre-commit: building production docker image"
 
 echo "pre-commit: running end-to-end tests"
 (cd "$app_dir" && env -u NODE_OPTIONS npm run test:e2e)
+
+echo "pre-commit: running full-stack end-to-end tests"
+(cd "$app_dir" && env -u NODE_OPTIONS npm run test:e2e:fullstack)
