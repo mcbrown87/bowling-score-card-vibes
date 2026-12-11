@@ -58,15 +58,21 @@ describe('AdminConsole tenancy management', () => {
     jest.restoreAllMocks();
   });
 
-  it('populates the member list from the selected tenant', () => {
-    renderAdminConsole();
+  it('lists tenants by image count and populates the member list from the selected tenant', () => {
+    renderAdminConsole([tenantTwo, tenantOne]);
 
-    expect(screen.getByLabelText('Tenancy role for owner@example.com')).toBeVisible();
+    const picker = screen.getByRole('combobox', { name: 'Selected tenant' });
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'League Night · 3 images · 1 member',
+      'Sunday Mixed · 0 images · 1 member'
+    ]);
+    expect(picker).toHaveValue('tenant-1');
+    expect(screen.getByText('Owner User')).toBeVisible();
     expect(screen.queryByLabelText('Tenancy role for member@example.com')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Sunday Mixed/ }));
+    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
 
-    expect(screen.getByLabelText('Tenancy role for member@example.com')).toBeVisible();
+    expect(screen.getByText('Member User')).toBeVisible();
     expect(screen.queryByLabelText('Tenancy role for owner@example.com')).not.toBeInTheDocument();
   });
 
@@ -95,6 +101,7 @@ describe('AdminConsole tenancy management', () => {
 
     renderAdminConsole([tenantOne]);
 
+    fireEvent.click(screen.getByText('New tenant', { selector: 'summary' }));
     fireEvent.change(screen.getByLabelText('New tenant'), {
       target: { value: 'Friday Doubles' }
     });
@@ -108,10 +115,7 @@ describe('AdminConsole tenancy management', () => {
       })
     );
     expect(await screen.findByText('No users have access to this tenant.')).toBeVisible();
-    expect(screen.getByRole('button', { name: /Friday Doubles/ })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expect(screen.getByLabelText('Selected tenant')).toHaveValue('tenant-3');
   });
 
   it('adds an existing user to the selected tenant', async () => {
@@ -142,6 +146,7 @@ describe('AdminConsole tenancy management', () => {
 
     renderAdminConsole([tenantOne]);
 
+    fireEvent.click(screen.getByText('Add existing user', { selector: 'summary' }));
     fireEvent.click(screen.getByRole('button', { name: 'New Member' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add user' }));
 
@@ -156,7 +161,7 @@ describe('AdminConsole tenancy management', () => {
         })
       })
     );
-    expect(await screen.findByLabelText('Tenancy role for new@example.com')).toBeVisible();
+    expect(await screen.findByText('new@example.com')).toBeVisible();
   });
 
   it('sets a selected member active tenant explicitly', async () => {
@@ -175,7 +180,8 @@ describe('AdminConsole tenancy management', () => {
     });
 
     renderAdminConsole();
-    fireEvent.click(screen.getByRole('button', { name: /Sunday Mixed/ }));
+    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
+    fireEvent.click(screen.getByLabelText('Actions for member@example.com'));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Set Sunday Mixed active for member@example.com'
@@ -213,6 +219,7 @@ describe('AdminConsole tenancy management', () => {
 
     renderAdminConsole();
 
+    fireEvent.click(screen.getByText('Tenant actions', { selector: 'summary' }));
     fireEvent.change(screen.getByLabelText('Tenant name'), {
       target: { value: 'Renamed League' }
     });
@@ -229,11 +236,7 @@ describe('AdminConsole tenancy management', () => {
       })
     );
     expect(await screen.findByText('Renamed tenant to Renamed League.')).toBeVisible();
-    expect(
-      screen
-        .getAllByRole('button', { name: /Renamed League/ })
-        .find((button) => button.getAttribute('aria-pressed') === 'true')
-    ).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Selected tenant' })).toHaveDisplayValue(/Renamed League/);
   });
 
   it('shows the backend message when adding a user that does not exist', async () => {
@@ -247,6 +250,7 @@ describe('AdminConsole tenancy management', () => {
 
     renderAdminConsole([tenantOne]);
 
+    fireEvent.click(screen.getByText('Add existing user', { selector: 'summary' }));
     fireEvent.change(screen.getByLabelText('Add existing user by email'), {
       target: { value: 'missing@example.com' }
     });
@@ -282,8 +286,9 @@ describe('AdminConsole tenancy management', () => {
     });
 
     renderAdminConsole();
-    fireEvent.click(screen.getByRole('button', { name: /Sunday Mixed/ }));
+    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
 
+    fireEvent.click(screen.getByLabelText('Actions for member@example.com'));
     fireEvent.change(screen.getByLabelText('Tenancy role for member@example.com'), {
       target: { value: 'OWNER' }
     });
@@ -314,9 +319,10 @@ describe('AdminConsole tenancy management', () => {
     });
 
     renderAdminConsole();
-    fireEvent.click(screen.getByRole('button', { name: /Sunday Mixed/ }));
+    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
 
-    const memberPanel = screen.getByText('Member User').closest('div')?.parentElement?.parentElement;
+    fireEvent.click(screen.getByLabelText('Actions for member@example.com'));
+    const memberPanel = screen.getByText('Member User').closest('li');
     expect(memberPanel).not.toBeNull();
     fireEvent.click(
       within(memberPanel as HTMLElement).getByRole('button', {

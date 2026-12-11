@@ -1,19 +1,129 @@
-.createRow {
-  grid-template-columns: minmax(220px, 1fr) auto;
+.console {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0 auto;
+  max-width: 800px;
+  padding: 16px 12px 32px;
 }
 
-.renameRow {
-  grid-template-columns: minmax(180px, 1fr) auto;
+.selection,
+.tenant,
+.members {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.console h1,
+.console h2,
+.console h3 {
+  color: #f8fafc;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.console h1 {
+  font-size: 26px;
+}
+
+.console h2 {
+  font-size: 22px;
+}
+
+.console summary {
+  align-content: center;
+  color: #bae6fd;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+  min-height: 44px;
+}
+
+.console details[open] {
+  padding-bottom: 8px;
+}
+
+.console button {
+  gap: 6px;
+}
+
+.console button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.metadata {
+  color: #cbd5e1;
+  font-size: 13px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  color: #fca5a5;
+  margin: 0;
+}
+
+.feedback {
+  background: #10264a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 10px 14px;
+}
+
+.members {
+  border-top: 1px solid #334155;
+  padding-top: 12px;
+  row-gap: 4px;
+}
+
+.memberList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.member {
+  align-items: center;
+  border-top: 1px solid #334155;
+  color: #f8fafc;
+  column-gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+}
+
+.member > details[open] {
+  grid-column: 1 / -1;
+}
+
+.active {
+  color: #86efac;
+}
+
+.createRow,
+.renameRow,
+.memberRow {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .memberRow {
-  grid-template-columns: minmax(160px, 1fr) auto;
-}
-
-.tenantPanel {
-  max-height: min(52vh, 560px);
-  overflow-y: auto;
-  overscroll-behavior-y: none;
+  align-items: end;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(160px, 1fr) repeat(2, auto);
 }
 
 @media (max-width: 600px) {
@@ -21,10 +131,5 @@
   .renameRow,
   .memberRow {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tenantPanel {
-    max-height: none;
-    overflow-y: visible;
   }
 }
