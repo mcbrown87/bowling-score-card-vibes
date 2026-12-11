@@ -2,27 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 
 import { AdminConsole } from './AdminConsole';
 
-const initialSettings = {
-  activeProvider: 'openai' as const,
-  openaiModel: 'gpt-4o',
-  anthropicModel: 'claude-sonnet-4',
-  localModelArtifactId: null,
-  localModelName: 'local',
-  mlServiceUrl: 'http://ml-service:8000'
-};
-
 const baseProps = {
-  initialSettings,
-  initialArtifacts: [],
   initialUsers: [
     { id: 'user-1', email: 'owner@example.com', name: 'Owner User' },
     { id: 'user-2', email: 'member@example.com', name: 'Member User' },
     { id: 'user-3', email: 'new@example.com', name: 'New Member' }
-  ],
-  datasetCounts: {
-    datasetImageCount: 0,
-    datasetCorrectionCount: 0
-  }
+  ]
 };
 
 const tenantOne = {

@@ -4,9 +4,7 @@ import { AdminConsole } from '@/components/AdminConsole';
 import { AppHeader } from '@/components/AppHeader';
 import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
-import { getRuntimeSettings } from '@/server/config/appConfig';
 import { prisma } from '@/server/db/client';
-import { getTrainingDatasetCounts } from '@/server/services/localModelArtifacts';
 
 export default async function AdminPage() {
   const session = await auth();
@@ -54,12 +52,7 @@ export default async function AdminPage() {
     );
   }
 
-  const [settings, artifacts, datasetCounts, tenants, users] = await Promise.all([
-    getRuntimeSettings(),
-    prisma.modelArtifact.findMany({
-      orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }]
-    }),
-    getTrainingDatasetCounts(),
+  const [tenants, users] = await Promise.all([
     prisma.tenant.findMany({
       orderBy: [{ createdAt: 'asc' }],
       select: {
@@ -111,15 +104,6 @@ export default async function AdminPage() {
         canUpload={tenantAccess?.canEdit ?? false}
       />
       <AdminConsole
-        initialSettings={settings}
-        initialArtifacts={artifacts.map((artifact) => ({
-          ...artifact,
-          metrics:
-            artifact.metrics && typeof artifact.metrics === 'object' && !Array.isArray(artifact.metrics)
-              ? (artifact.metrics as Record<string, unknown>)
-              : null
-        }))}
-        datasetCounts={datasetCounts}
         initialUsers={users}
         initialTenants={tenants.map((tenant) => ({
           id: tenant.id,

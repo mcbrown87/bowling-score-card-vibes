@@ -1,0 +1,30 @@
+.createRow {
+  grid-template-columns: minmax(220px, 1fr) auto;
+}
+
+.renameRow {
+  grid-template-columns: minmax(180px, 1fr) auto;
+}
+
+.memberRow {
+  grid-template-columns: minmax(160px, 1fr) auto;
+}
+
+.tenantPanel {
+  max-height: min(52vh, 560px);
+  overflow-y: auto;
+  overscroll-behavior-y: none;
+}
+
+@media (max-width: 600px) {
+  .createRow,
+  .renameRow,
+  .memberRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tenantPanel {
+    max-height: none;
+    overflow-y: visible;
+  }
+}

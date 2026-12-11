@@ -1,28 +1,11 @@
 'use client';
 
+import styles from './AdminConsole.module.css';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CheckCircle2, Plus, RefreshCw, Trash2, UserPlus, Users } from 'lucide-react';
 
 import { TenantInviteControls } from './TenantInviteControls';
-
-type RuntimeSettings = {
-  activeProvider: 'anthropic' | 'openai' | 'local' | 'stub';
-  openaiModel: string;
-  anthropicModel: string;
-  localModelArtifactId: string | null;
-  localModelName: string;
-  mlServiceUrl: string;
-};
-
-type ModelArtifact = {
-  id: string;
-  name: string;
-  version: string;
-  architecture: string;
-  localPath: string | null;
-  isActive: boolean;
-  metrics: Record<string, unknown> | null;
-};
 
 type TenantMember = {
   userId: string;
@@ -49,14 +32,8 @@ type AdminUser = {
 };
 
 type AdminConsoleProps = {
-  initialSettings: RuntimeSettings;
-  initialArtifacts: ModelArtifact[];
   initialTenants: TenantSummary[];
   initialUsers: AdminUser[];
-  datasetCounts: {
-    datasetImageCount: number;
-    datasetCorrectionCount: number;
-  };
 };
 
 const cardStyle = {
@@ -120,20 +97,10 @@ const disabledButtonStyle = {
   cursor: 'not-allowed'
 } as const;
 
-const datasetDownloadFileName = () => {
-  const date = new Date().toISOString().slice(0, 10);
-  return `bowling-validated-scores-${date}.zip`;
-};
-
 export function AdminConsole({
-  initialSettings,
-  initialArtifacts,
   initialTenants,
-  initialUsers,
-  datasetCounts
+  initialUsers
 }: AdminConsoleProps) {
-  const [settings, setSettings] = useState(initialSettings);
-  const [artifacts, setArtifacts] = useState(initialArtifacts);
   const [tenants, setTenants] = useState(initialTenants);
   const [users, setUsers] = useState(initialUsers);
   const [tenantId, setTenantId] = useState(initialTenants[0]?.id ?? '');
@@ -141,15 +108,10 @@ export function AdminConsole({
   const [selectedTenantName, setSelectedTenantName] = useState(initialTenants[0]?.name ?? '');
   const [tenantUserEmail, setTenantUserEmail] = useState('');
   const [tenantRole, setTenantRole] = useState<TenantMember['role']>('MEMBER');
-  const [saving, setSaving] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [artifactFile, setArtifactFile] = useState<File | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [savingTenant, setSavingTenant] = useState(false);
   const [creatingTenant, setCreatingTenant] = useState(false);
   const [renamingTenant, setRenamingTenant] = useState(false);
   const [mutatingMemberId, setMutatingMemberId] = useState<string | null>(null);
-  const [downloadingDataset, setDownloadingDataset] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const selectedTenant = useMemo(
     () => tenants.find((tenant) => tenant.id === tenantId) ?? tenants[0] ?? null,
@@ -184,139 +146,6 @@ export function AdminConsole({
       setTenantId(data.tenants[0].id);
     }
   }, [tenantId]);
-
-  const refreshArtifacts = useCallback(async () => {
-    setRefreshing(true);
-    setMessage(null);
-
-    try {
-      const artifactsResponse = await fetch('/api/admin/model-artifacts');
-      const artifactsData = await artifactsResponse.json();
-
-      if (!artifactsResponse.ok) {
-        throw new Error(artifactsData.error ?? 'Unable to refresh model artifacts');
-      }
-
-      setArtifacts(artifactsData.artifacts);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to refresh model artifacts');
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
-
-  const downloadTrainingDataset = async () => {
-    setDownloadingDataset(true);
-    setMessage(null);
-
-    try {
-      const response = await fetch('/api/admin/training-dataset');
-      if (!response.ok) {
-        throw new Error('Unable to download training dataset');
-      }
-
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = datasetDownloadFileName();
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      setMessage('Training dataset download started.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to download training dataset');
-    } finally {
-      setDownloadingDataset(false);
-    }
-  };
-
-  const saveSettings = async () => {
-    setSaving(true);
-    setMessage(null);
-
-    try {
-      const response = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings)
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error ?? 'Unable to save settings');
-      }
-
-      setSettings(data.settings);
-      setMessage('Settings updated.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to save settings');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const activateArtifact = async (artifactId: string) => {
-    setSaving(true);
-    setMessage(null);
-
-    try {
-      const response = await fetch(`/api/admin/model-artifacts/${artifactId}/activate`, {
-        method: 'POST'
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error ?? 'Unable to activate model');
-      }
-
-      setSettings((current) => ({
-        ...current,
-        activeProvider: 'local',
-        localModelArtifactId: artifactId,
-        localModelName: data.artifact.version
-      }));
-      setMessage('Local model activated and provider switched to local.');
-      await refreshArtifacts();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to activate model');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const importArtifact = async () => {
-    if (!artifactFile) {
-      setMessage('Choose a model artifact archive first.');
-      return;
-    }
-
-    setImporting(true);
-    setMessage(null);
-
-    try {
-      const formData = new FormData();
-      formData.set('file', artifactFile);
-      const response = await fetch('/api/admin/model-artifacts/import', {
-        method: 'POST',
-        body: formData
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error ?? 'Unable to import model artifact');
-      }
-
-      setArtifactFile(null);
-      setMessage(`Imported ${data.artifact.name} / ${data.artifact.version}.`);
-      await refreshArtifacts();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to import model artifact');
-    } finally {
-      setImporting(false);
-    }
-  };
 
   const saveTenantMembership = async () => {
     const trimmedUserEmail = tenantUserEmail.trim();
@@ -549,6 +378,7 @@ export function AdminConsole({
         gap: '20px',
         padding: '24px 16px 40px',
         maxWidth: '1200px',
+        gridTemplateColumns: 'minmax(0, 1fr)',
         margin: '0 auto'
       }}
     >
@@ -560,37 +390,6 @@ export function AdminConsole({
         }}
       >
         <h1 style={{ margin: 0, fontSize: '32px', color: '#f8fafc' }}>Admin Console</h1>
-        <p style={{ margin: '8px 0 0', color: '#93c5fd', maxWidth: '760px' }}>
-          Manage OCR provider routing, export validated scores, and activate imported local model
-          artifacts without changing environment variables.
-        </p>
-      </section>
-
-      <section style={cardStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-          <div>
-            <h2 style={{ margin: 0, color: '#f8fafc' }}>Dataset snapshot</h2>
-            <p style={{ margin: '6px 0 0', color: '#93c5fd' }}>
-              {datasetCounts.datasetImageCount} corrected images, {datasetCounts.datasetCorrectionCount} corrected games
-            </p>
-            <p style={{ margin: '6px 0 0', color: '#cbd5e1', maxWidth: '760px' }}>
-              Download this dataset for offline training, then import the trained artifact below.
-            </p>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={downloadTrainingDataset}
-              disabled={downloadingDataset}
-              style={secondaryButtonStyle}
-            >
-              {downloadingDataset ? 'Downloading...' : 'Download training dataset'}
-            </button>
-            <button type="button" style={buttonStyle} onClick={refreshArtifacts} disabled={refreshing}>
-              {refreshing ? 'Refreshing...' : 'Refresh artifacts'}
-            </button>
-          </div>
-        </div>
       </section>
 
       <section style={cardStyle}>
@@ -616,13 +415,13 @@ export function AdminConsole({
         </div>
 
         <div
+          className={styles.createRow}
           style={{
             alignItems: 'end',
             border: '1px solid #334155',
             borderRadius: '12px',
             display: 'grid',
             gap: '12px',
-            gridTemplateColumns: 'minmax(220px, 1fr) auto',
             marginTop: '16px',
             padding: '14px',
             background: '#0f172a'
@@ -744,11 +543,10 @@ export function AdminConsole({
           <div>
             <h3 style={{ margin: '0 0 10px', color: '#f8fafc' }}>Tenants</h3>
             <div
+              className={styles.tenantPanel}
               style={{
                 display: 'grid',
                 gap: '10px',
-                maxHeight: 'min(52vh, 560px)',
-                overflowY: 'auto',
                 paddingRight: '4px'
               }}
             >
@@ -801,12 +599,11 @@ export function AdminConsole({
           </div>
 
           <aside
+            className={styles.tenantPanel}
             style={{
               border: '1px solid #334155',
               borderRadius: '12px',
               background: '#0f172a',
-              maxHeight: 'min(52vh, 560px)',
-              overflowY: 'auto',
               padding: '16px'
             }}
           >
@@ -828,11 +625,11 @@ export function AdminConsole({
                   disabledButtonStyle={disabledButtonStyle}
                 />
                 <div
+                  className={styles.renameRow}
                   style={{
                     alignItems: 'end',
                     display: 'grid',
                     gap: '8px',
-                    gridTemplateColumns: 'minmax(180px, 1fr) auto',
                     marginTop: '14px'
                   }}
                 >
@@ -975,11 +772,11 @@ export function AdminConsole({
                             )}
                           </div>
                           <div
+                            className={styles.memberRow}
                             style={{
                               alignItems: 'end',
                               display: 'grid',
                               gap: '8px',
-                              gridTemplateColumns: 'minmax(160px, 1fr) auto'
                             }}
                           >
                             <label style={labelStyle}>
@@ -1021,135 +818,6 @@ export function AdminConsole({
               <p style={{ margin: 0, color: '#93c5fd' }}>Select a tenant to inspect members.</p>
             )}
           </aside>
-        </div>
-      </section>
-
-      <section style={cardStyle}>
-        <h2 style={{ marginTop: 0, color: '#f8fafc' }}>Provider settings</h2>
-        <div style={{ display: 'grid', gap: '14px', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
-          <label style={labelStyle}>
-            Active provider
-            <select
-              value={settings.activeProvider}
-              onChange={(event) =>
-                setSettings((current) => ({
-                  ...current,
-                  activeProvider: event.target.value as RuntimeSettings['activeProvider']
-                }))
-              }
-              style={inputStyle}
-            >
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-              <option value="local">Local model</option>
-              <option value="stub">Stub</option>
-            </select>
-          </label>
-          <label style={labelStyle}>
-            OpenAI model
-            <input
-              value={settings.openaiModel}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, openaiModel: event.target.value }))
-              }
-              style={inputStyle}
-            />
-          </label>
-          <label style={labelStyle}>
-            Anthropic model
-            <input
-              value={settings.anthropicModel}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, anthropicModel: event.target.value }))
-              }
-              style={inputStyle}
-            />
-          </label>
-          <label style={labelStyle}>
-            Local model label
-            <input
-              value={settings.localModelName}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, localModelName: event.target.value }))
-              }
-              style={inputStyle}
-            />
-          </label>
-          <label style={{ ...labelStyle, gridColumn: '1 / -1' }}>
-            ML service URL
-            <input
-              value={settings.mlServiceUrl}
-              onChange={(event) =>
-                setSettings((current) => ({ ...current, mlServiceUrl: event.target.value }))
-              }
-              style={inputStyle}
-            />
-          </label>
-        </div>
-        <div style={{ marginTop: '16px' }}>
-          <button type="button" style={buttonStyle} onClick={saveSettings} disabled={saving}>
-            {saving ? 'Saving...' : 'Save settings'}
-          </button>
-        </div>
-      </section>
-
-      <section style={cardStyle}>
-        <h2 style={{ marginTop: 0, color: '#f8fafc' }}>Import trained artifact</h2>
-        <p style={{ margin: '0 0 14px', color: '#cbd5e1' }}>
-          Upload a zip or tar archive with a root manifest.json and model files from your offline
-          training run.
-        </p>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            type="file"
-            accept=".zip,.tar,.tgz,.tar.gz,application/zip,application/gzip"
-            onChange={(event) => setArtifactFile(event.target.files?.[0] ?? null)}
-            style={inputStyle}
-          />
-          <button type="button" style={buttonStyle} onClick={importArtifact} disabled={importing}>
-            {importing ? 'Importing...' : 'Import artifact'}
-          </button>
-        </div>
-      </section>
-
-      <section style={cardStyle}>
-        <h2 style={{ marginTop: 0, color: '#f8fafc' }}>Imported model artifacts</h2>
-        <div style={{ display: 'grid', gap: '12px' }}>
-          {artifacts.length === 0 ? (
-            <p style={{ margin: 0, color: '#93c5fd' }}>No imported model artifacts yet.</p>
-          ) : (
-            artifacts.map((artifact) => (
-              <article
-                key={artifact.id}
-                style={{
-                  border: artifact.isActive ? '2px solid #38bdf8' : '1px solid #334155',
-                  borderRadius: '14px',
-                  padding: '14px',
-                  background: artifact.isActive ? '#0b1738' : '#0f172a',
-                  boxShadow: artifact.isActive ? '0 0 0 1px rgba(56, 189, 248, 0.16) inset' : 'none'
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                  <div>
-                    <strong style={{ color: '#f8fafc' }}>
-                      {artifact.name} / {artifact.version}
-                    </strong>
-                    <p style={{ margin: '6px 0 0', color: '#cbd5e1' }}>
-                      {artifact.architecture} {artifact.localPath ? `· ${artifact.localPath}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    style={buttonStyle}
-                    onClick={() => activateArtifact(artifact.id)}
-                    disabled={saving || artifact.isActive}
-                  >
-                    {artifact.isActive ? 'Active' : 'Activate'}
-                  </button>
-                </div>
-              </article>
-            ))
-          )}
         </div>
       </section>
 
