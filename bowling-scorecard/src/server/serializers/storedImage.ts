@@ -71,9 +71,9 @@ export type StoredImageWithRelations = Prisma.StoredImageGetPayload<{
   include: typeof storedImageInclude;
 }>;
 
-const selectLatestScores = (
-  scores: StoredImageWithRelations['scores']
-): StoredImageWithRelations['scores'] =>
+export const selectLatestScores = <Score extends { gameIndex: number; isEstimate: boolean }>(
+  scores: Score[]
+): Score[] =>
   Object.values(
     scores.reduce<Record<number, (typeof scores)[number]>>((acc, score) => {
       const existing = acc[score.gameIndex];

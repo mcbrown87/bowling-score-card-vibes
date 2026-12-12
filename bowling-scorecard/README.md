@@ -112,3 +112,26 @@ You don’t have to ever use `eject`. The curated feature set is suitable for sm
 You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
 
 To learn React, check out the [React documentation](https://reactjs.org/).
+
+## Read-only MCP
+
+Set `MCP_ORIGIN` to the public HTTPS origin of this app, matching `NEXTAUTH_URL`.
+Set `MCP_CLIENT_ID` to your chosen public client ID and `MCP_REDIRECT_URI` to the
+exact callback URL shown by the ChatGPT connection setup. Apply the Prisma
+migration and restart the app. The MCP endpoint is disabled until configured.
+
+In ChatGPT, configure a private Streamable HTTP connection to `<origin>/mcp`.
+Choose OAuth with a predefined client, enter the configured client ID, select
+token endpoint authentication `none`, and request the `bowling:read offline_access` scopes.
+Discovery supplies the authorize and token URLs. Sign in to Bowling Scorecard
+and approve the workspace displayed on the consent page.
+
+Tools list your scorecards, teams, and players and retrieve scorecard details
+with frame scores and saved league results. Each connection covers your own
+records in the approved workspace. For access to a different workspace,
+activate that workspace in the app and authorize a new connection. Access tokens
+last one hour. With `offline_access`, rotating refresh tokens can renew access
+for up to 30 days after the initial token exchange. Recreate existing ChatGPT
+connections after deployment to pick up the updated discovery metadata and
+authorize once. To revoke all connections for your account, visit
+`/api/mcp-oauth/connections` while signed in.

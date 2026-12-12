@@ -65,6 +65,7 @@ model Tenant {
 }
 
 model TenantMembership {
+  mcpGrants McpGrant[]
   id        String               @id @default(cuid())
   tenantId  String
   userId    String
@@ -376,4 +377,25 @@ model TenantInvite {
 
   @@index([tenantId])
   @@map("tenant_invites")
+}
+
+model McpGrant {
+  codeHash      String    @id
+  tokenHash     String?   @unique
+  userId        String
+  tenantId      String
+  clientId      String
+  redirectUri   String
+  resource      String
+  scope         String
+  challenge     String
+  expiresAt     DateTime
+  tokenExpires  DateTime?
+  refreshTokenHash String? @unique
+  refreshTokenExpires DateTime?
+  membership    TenantMembership @relation(fields: [tenantId, userId], references: [tenantId, userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@map("mcp_grants")
 }
