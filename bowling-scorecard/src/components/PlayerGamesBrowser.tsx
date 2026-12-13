@@ -12,7 +12,7 @@ import {
   buildFrameTrendSeries,
   buildPlayerFrameHeatmap
 } from '@/utils/playerFrameHeatmap';
-import { calculatePlayerBowlingStats } from '@/utils/playerBowlingStats';
+import { aggregateBowlingStats } from '@/utils/playerBowlingStats';
 import {
   loadStoredImages,
   loadTeamRosterStatus,
@@ -231,49 +231,6 @@ const teamTimelineMetrics: Record<TimelineMetricKey, TimelineMetricDefinition> =
     shortLabel: 'Longest player run',
     ariaLabel: 'Longest player strike run over time'
   }
-};
-
-const aggregateBowlingStats = (games: StoredGameSummary[]) => {
-  const stats = games.map((game) => calculatePlayerBowlingStats(game));
-  const strikeCount = stats.reduce((sum, value) => sum + value.strikeCount, 0);
-  const strikeOpportunities = stats.reduce(
-    (sum, value) => sum + value.strikeOpportunities,
-    0
-  );
-  const spareConversions = stats.reduce((sum, value) => sum + value.spareConversions, 0);
-  const spareOpportunities = stats.reduce(
-    (sum, value) => sum + value.spareOpportunities,
-    0
-  );
-  const splitConversions = stats.reduce((sum, value) => sum + value.splitConversions, 0);
-  const splitLeaves = stats.reduce((sum, value) => sum + value.splitLeaves, 0);
-  const firstBallTotal = stats.reduce(
-    (sum, value) => sum + value.firstBallAverage * value.strikeOpportunities,
-    0
-  );
-
-  return {
-    strikePercentage:
-      strikeOpportunities > 0 ? (strikeCount / strikeOpportunities) * 100 : 0,
-    spareConversionPercentage:
-      spareOpportunities > 0 ? (spareConversions / spareOpportunities) * 100 : null,
-    splitConversionPercentage:
-      splitLeaves > 0 ? (splitConversions / splitLeaves) * 100 : null,
-    splitConversions,
-    splitLeaves,
-    splitLeavesPerPlayer: games.length > 0 ? splitLeaves / games.length : 0,
-    firstBallAverage:
-      strikeOpportunities > 0 ? firstBallTotal / strikeOpportunities : 0,
-    openFrames: stats.reduce((sum, value) => sum + value.openFrames, 0),
-    openFramesPerPlayer:
-      games.length > 0
-        ? stats.reduce((sum, value) => sum + value.openFrames, 0) / games.length
-        : 0,
-    longestStrikeRun: stats.reduce(
-      (longest, value) => Math.max(longest, value.longestStrikeRun),
-      0
-    )
-  };
 };
 
 const nextRollingAverageDisplayMode = (

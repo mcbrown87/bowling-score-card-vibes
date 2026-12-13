@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { prisma } from '@/server/db/client';
 import { selectLatestScores } from '@/server/serializers/storedImage';
 import { scope } from './config';
+import { getPlayerStats, playerStatsInput } from './playerStats';
+import { getPlayerScores, playerScoresInput } from './playerScores';
 
 const pageInput = {
   after: z.string().min(1).max(100).optional(),
@@ -63,7 +65,7 @@ export function bowlingServer(userId: string, tenantId: string) {
   })), limit));
 
   server.registerTool('get_scorecard', {
-    ...descriptor, description: 'Read a saved scorecard and its scores by ID.',
+    ...descriptor, description: 'Read a saved scorecard by ID. Each complete game has frames 1–9 in frames and frame 10 in tenthFrame, including any bonus rolls.',
     inputSchema: { id: z.string().min(1).max(100) }
   }, async ({ id }) => {
     const card = await query(prisma.storedImage.findFirst({
@@ -87,6 +89,18 @@ export function bowlingServer(userId: string, tenantId: string) {
     const { scores, ...summary } = card;
     return result({ ...summary, games: selectLatestScores(scores) });
   });
+
+  server.registerTool('get_player_scores', {
+    ...descriptor,
+    description: 'List saved games for a player ID from list_players. Filter by scorecard upload timestamp (inclusive start, exclusive end), optionally restrict to league games, and request frames 1–9 and tenthFrame with includeFrames. Pass nextCursor with the same filters to continue.',
+    inputSchema: playerScoresInput
+  }, async (input) => result(await getPlayerScores(userId, tenantId, input)));
+
+  server.registerTool('get_player_stats', {
+    ...descriptor,
+    description: 'Summarize all saved games for a player ID, using the same date and league filters as get_player_scores. Returns score summaries, UI-style rack stats, and first-delivery strike counts for each of the ten frames.',
+    inputSchema: playerStatsInput
+  }, async (input) => result(await getPlayerStats(userId, tenantId, input)));
 
   server.registerTool('list_teams', {
     ...descriptor, description: 'List bowling teams you own in the connected workspace.', inputSchema: pageInput

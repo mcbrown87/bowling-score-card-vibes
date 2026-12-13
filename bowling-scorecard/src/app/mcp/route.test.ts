@@ -49,7 +49,9 @@ afterEach(() => {
 it('challenges unauthenticated clients without reading data', async () => {
   const response = await call({ id: 'card' });
   expect(response.status).toBe(401);
-  expect(response.headers.get('www-authenticate')).toContain('/.well-known/oauth-protected-resource/mcp');
+  expect(response.headers.get('www-authenticate')).toBe(
+    `Bearer resource_metadata="${new URL(endpoint).origin}/.well-known/oauth-protected-resource/mcp", scope="bowling:read offline_access"`
+  );
   expect(findGrant).not.toHaveBeenCalled();
   expect(findCard).not.toHaveBeenCalled();
 });

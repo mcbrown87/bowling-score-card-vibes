@@ -130,8 +130,41 @@ Tools list your scorecards, teams, and players and retrieve scorecard details
 with frame scores and saved league results. Each connection covers your own
 records in the approved workspace. For access to a different workspace,
 activate that workspace in the app and authorize a new connection. Access tokens
-last one hour. With `offline_access`, rotating refresh tokens can renew access
-for up to 30 days after the initial token exchange. Recreate existing ChatGPT
-connections after deployment to pick up the updated discovery metadata and
-authorize once. To revoke all connections for your account, visit
+last one hour. When you approve read access with renewal, rotating refresh tokens
+can renew access for up to 30 days after the initial token exchange. To revoke
+all connections for your account, visit
 `/api/mcp-oauth/connections` while signed in.
+
+### MCP score frames and player history
+
+In `get_scorecard`, a complete game has frames 1–9 in `games[].frames`
+and frame 10 in `games[].tenthFrame`. Each frame contains ordered `rolls`
+with `pins` and an optional `isSplit`, strike and spare flags, and a
+cumulative `score` when present. A completed open tenth has two rolls.
+A completed spare or strike tenth has three. All bonus rolls belong to frame
+10. Older or incomplete records may have missing frame data.
+
+Call `get_player_scores` with a `playerId` from `list_players`. The optional
+`startDate` and `endDate` are RFC 3339 timestamps with explicit offsets and
+filter the scorecard upload timestamp, using an inclusive start and exclusive
+end. Set `leagueOnly` to true for league games. False or omission returns both
+types. Set `includeFrames` to true for the same frame fields as `get_scorecard`.
+Each item includes the score ID, scorecard ID, upload timestamp (`createdAt`),
+total score, league and estimate flags, and the stored team when available.
+Session ID, game number, and lineup position are null.
+
+Pages contain 20 items by default and support `pageSize` from 1 to 50. Pass
+`nextCursor` as `cursor` with the same filters until it is null. Rows are
+ordered by upload timestamp, scorecard ID, and game row index, ascending.
+
+For frame-level strike rates, use the first delivery of each of the ten frames.
+The app's rack-based strike percentage also includes tenth-frame bonus
+deliveries thrown at fresh racks. See the [MCP testing notes](docs/mcp-testing.md).
+
+`get_player_stats` takes the same player ID, date bounds, and league filter
+and summarizes every matching page. Score averages and highs/lows use games
+with a stored total. Frame and rack metrics use games with ten readable,
+complete frames. Compare `gameCount`, `scoredGameCount`, and `frameGameCount`
+to see the coverage. `rackStats` uses the UI's bowling calculations.
+`frameStrikes` and each entry in `frames` count strikes on the opening
+delivery only. Per-frame points include earned bonuses.

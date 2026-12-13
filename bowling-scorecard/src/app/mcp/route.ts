@@ -19,8 +19,9 @@ async function handle(request: Request) {
     },
     select: { userId: true, tenantId: true, scope: true }
   }) : null;
-  const challenge = `Bearer resource_metadata="${config.metadata}", scope="${scope}"`;
   if (!grant || (grant.scope !== scope && grant.scope !== renewableScope)) {
+    const requestedScope = grant ? scope : renewableScope;
+    const challenge = `Bearer resource_metadata="${config.metadata}", scope="${requestedScope}"`;
     const error = grant ? 'insufficient_scope' : token ? 'invalid_token' : null;
     return new Response(null, {
       status: grant ? 403 : 401,

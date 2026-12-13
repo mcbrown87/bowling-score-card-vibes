@@ -57,7 +57,6 @@ export async function GET(request: Request, { params: { action } }: Context) {
   const query = new URL(request.url).searchParams;
   const state = query.get('state') ?? '';
   const challenge = query.get('code_challenge') ?? '';
-  let offlineAccess = false;
   if (action === 'authorize') {
     if ([...query.keys()].some((key) => query.getAll(key).length > 1) ||
         query.get('client_id') !== config.clientId ||
@@ -73,7 +72,6 @@ export async function GET(request: Request, { params: { action } }: Context) {
         requestedScopes.some((value) => value !== scope && value !== offlineScope)) {
       return callback(config, state, { error: 'invalid_scope' });
     }
-    offlineAccess = requestedScopes.includes(offlineScope);
     if (query.get('resource') !== config.resource) {
       return callback(config, state, { error: 'invalid_target' });
     }
@@ -89,17 +87,17 @@ export async function GET(request: Request, { params: { action } }: Context) {
   const membership = action === 'authorize' ? await activeMembership(session.user.id) : null;
   if (action === 'authorize' && !membership) return callback(config, state, { error: 'access_denied' });
   const payload = Buffer.from(JSON.stringify({
-    action, state, offlineAccess, challenge: membership ? challenge : randomToken(),
+    action, state, offlineAccess: !!membership, challenge: membership ? challenge : randomToken(),
     userId: session.user.id, tenantId: membership?.tenantId ?? '',
     expires: Date.now() + 10 * 60_000, resource: config.resource,
     clientId: config.clientId, redirectUri: config.redirectUri
   })).toString('base64url');
   const title = membership ? 'Connect Bowling Scorecard' : 'MCP connections';
   const description = membership
-    ? `<p class="auth-copy">${escape(session.user.email ?? session.user.id)} can share their saved scorecards, scores, teams, players, and league results in <strong>${escape(membership.tenant.name)}</strong> with the configured MCP client. Access ${offlineAccess ? 'can renew automatically for up to 30 days' : 'lasts one hour'}.</p>`
+    ? `<p class="auth-copy">${escape(session.user.email ?? session.user.id)} can share their saved scorecards, scores, teams, players, and league results in <strong>${escape(membership.tenant.name)}</strong> with the configured MCP client. Access can renew automatically for up to 30 days.</p>`
     : '<p class="auth-copy">Revoke all MCP access granted by this account.</p>';
   const buttons = membership
-    ? '<button name="decision" value="approve">Allow read access</button> <button class="auth-secondary" name="decision" value="deny">Deny</button>'
+    ? '<button name="decision" value="approve">Allow read access with renewal</button> <button class="auth-secondary" name="decision" value="deny">Deny</button>'
     : '<button name="decision" value="revoke">Revoke all connections</button>';
   const formTargets = membership ? `'self' ${new URL(config.redirectUri).origin}` : "'self'";
   return new Response(`<!doctype html>
@@ -232,7 +230,7 @@ export async function POST(request: Request, { params: { action } }: Context) {
   }
   if (action === 'connections') return oauthError('invalid_request');
   const membership = await activeMembership(consent.userId);
-  if (decision !== 'approve' || membership?.tenantId !== consent.tenantId) {
+  if ((decision !== 'approve' && decision !== 'approve-renewal') || membership?.tenantId !== consent.tenantId) {
     return callback(config, consent.state, { error: 'access_denied' });
   }
   const code = randomToken();
@@ -253,7 +251,8 @@ export async function POST(request: Request, { params: { action } }: Context) {
       data: {
         codeHash: digest(code), expiresAt: new Date(Date.now() + 120_000),
         userId: consent.userId, tenantId: consent.tenantId, challenge: consent.challenge,
-        clientId: config.clientId, resource: config.resource, redirectUri: config.redirectUri, scope: consent.offlineAccess ? renewableScope : scope
+        clientId: config.clientId, resource: config.resource, redirectUri: config.redirectUri,
+        scope: consent.offlineAccess || decision === 'approve-renewal' ? renewableScope : scope
       }
     })
   ]);

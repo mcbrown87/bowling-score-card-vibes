@@ -1,4 +1,4 @@
-import { mcpConfig, scope } from '@/server/mcp/config';
+import { mcpConfig, offlineScope, scope } from '@/server/mcp/config';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +8,7 @@ export function GET() {
   return Response.json({
     resource: config.resource,
     authorization_servers: [config.origin],
-    scopes_supported: [scope],
+    scopes_supported: [scope, offlineScope],
     bearer_methods_supported: ['header']
   });
 }
