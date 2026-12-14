@@ -12,6 +12,7 @@ import { getObject } from '@/server/storage/client';
 import { normalizeImageDataUrl } from '@/server/utils/image';
 import { logger } from '@/server/utils/logger';
 import { readStorageBodyToBuffer } from '@/server/utils/storageBody';
+import { estimateLeagueTeams } from '@/server/services/estimateLeagueTeams';
 import { findOrCreatePlayerForName } from '@/server/services/players';
 import {
   lockLeagueGameSource,
@@ -47,9 +48,7 @@ export const processScoreEstimatorJob = async ({
         contentType: true,
         sizeBytes: true,
         createdAt: true,
-        isLeagueGame: true,
-        teamId: true,
-        opponentTeamId: true
+        isLeagueGame: true
       }
     });
 
@@ -124,42 +123,49 @@ export const processScoreEstimatorJob = async ({
       );
     }
 
-    await prisma.lLMRequest.update({
-      where: { id: llmRequestId },
-      data: {
-        completedAt,
-        durationMs: durationMs ?? undefined,
-        status: 'succeeded',
-        model: result.model ?? providerModel,
-        rawResponse: result.games as unknown as Prisma.InputJsonValue,
-        rawText: rawTextForStorage
-      }
-    });
-
     await prisma.$transaction(async (tx) => {
       await lockLeagueGameSource(tx, storedImage.id);
+      const card = await tx.storedImage.findUniqueOrThrow({
+        where: { id: storedImage.id },
+        select: { id: true, tenantId: true, isLeagueGame: true, teamId: true, opponentTeamId: true }
+      });
+
+      const players = [];
+      for (const game of result.games) {
+        players.push(await findOrCreatePlayerForName(
+          tx,
+          storedImage.tenantId,
+          storedImage.userId,
+          game.playerName
+        ));
+      }
+
+      const teams = card.isLeagueGame && storedImage.isLeagueGame
+        ? await estimateLeagueTeams(tx, card, players.map((player) => player?.id ?? null))
+        : card;
+      if (teams.teamId !== card.teamId || teams.opponentTeamId !== card.opponentTeamId) {
+        await tx.storedImage.update({
+          where: { id: card.id },
+          data: teams
+        });
+      }
+
       await tx.bowlingScore.deleteMany({
         where: { storedImageId: storedImage.id, isEstimate: true }
       });
 
       for (const [index, game] of result.games.entries()) {
-        const player = await findOrCreatePlayerForName(
-          tx,
-          storedImage.tenantId,
-          storedImage.userId,
-          game.playerName
-        );
-
+        const player = players[index];
         await tx.bowlingScore.create({
           data: {
             storedImageId: storedImage.id,
             llmRequestId,
             playerId: player?.id ?? null,
             teamId:
-              storedImage.isLeagueGame && storedImage.teamId && storedImage.opponentTeamId
+              card.isLeagueGame && storedImage.isLeagueGame
                 ? index < LEAGUE_GAME_PLAYER_COUNT / 2
-                  ? storedImage.teamId
-                  : storedImage.opponentTeamId
+                  ? teams.teamId
+                  : teams.opponentTeamId
                 : null,
             gameIndex: index,
             playerName: player?.name ?? game.playerName,
@@ -174,6 +180,18 @@ export const processScoreEstimatorJob = async ({
       }
 
       await syncLeagueGameResult(tx, storedImage.id);
+
+      await tx.lLMRequest.update({
+        where: { id: llmRequestId },
+        data: {
+          completedAt,
+          durationMs: durationMs ?? undefined,
+          status: 'succeeded',
+          model: result.model ?? providerModel,
+          rawResponse: result.games as unknown as Prisma.InputJsonValue,
+          rawText: rawTextForStorage
+        }
+      });
     });
 
     logger.info('Regenerated bowling scores for stored image', {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getEstimatePollDelay } from '@/utils/estimateTiming';
 import { StoredImagesPanel } from './StoredImagesPanel';
 import type {
   BowlingTeamSummary,
@@ -48,16 +49,8 @@ export function StoredImagesLibrary({
   const [canEdit, setCanEdit] = useState(true);
   const [activeImageIndexOnPage, setActiveImageIndexOnPage] = useState(0);
   const [teams, setTeams] = useState<BowlingTeamSummary[]>([]);
-  const pollAbortRef = useRef(false);
   const imageMutationVersionRef = useRef(0);
   const pendingPageTargetRef = useRef<'start' | 'end' | null>(null);
-
-  useEffect(() => {
-    pollAbortRef.current = false;
-    return () => {
-      pollAbortRef.current = true;
-    };
-  }, []);
 
   const applyPageData = useCallback((data: StoredImagesPage) => {
     setImages(data.images);
@@ -113,53 +106,36 @@ export function StoredImagesLibrary({
     };
   }, []);
 
-  const refreshImagesSilently = useCallback(async () => {
-    const mutationVersionAtStart = imageMutationVersionRef.current;
-    try {
-      const parsed = await loadStoredImages(currentPage, LIBRARY_PAGE_SIZE);
-      if (
-        !pollAbortRef.current &&
-        mutationVersionAtStart === imageMutationVersionRef.current
-      ) {
-        applyPageData(parsed);
+  useEffect(() => {
+    const pending = images.filter((image) => image.isProcessingEstimate);
+    if (pending.length === 0) return;
+    const progress = pending.map((image) => image.estimateProgress);
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const refreshPendingEstimates = async () => {
+      const mutationVersion = imageMutationVersionRef.current;
+      try {
+        const latest = await loadStoredImages(currentPage, LIBRARY_PAGE_SIZE);
+        if (!cancelled && mutationVersion === imageMutationVersionRef.current) {
+          const imagesById = new Map(latest.images.map((image) => [image.id, image]));
+          setImages((current) => current.map((image) =>
+            image.isProcessingEstimate ? imagesById.get(image.id) ?? image : image
+          ));
+          return;
+        }
+      } catch (err) {
+        console.warn('Failed to refresh score estimates', err);
       }
-      return parsed;
-    } catch (err) {
-      console.warn('Failed to refresh stored images', err);
-      return null;
-    }
-  }, [applyPageData, currentPage]);
+      if (!cancelled) timer = setTimeout(refreshPendingEstimates, getEstimatePollDelay(progress));
+    };
 
-  const pollEstimateCompletion = useCallback(
-    async (imageId: string) => {
-      const maxAttempts = 30;
-      const delayMs = 4000;
-      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-        if (pollAbortRef.current) {
-          return;
-        }
-
-        await new Promise((resolve) => {
-          setTimeout(resolve, delayMs);
-        });
-
-        if (pollAbortRef.current) {
-          return;
-        }
-
-        const latest = await refreshImagesSilently();
-        if (!latest) {
-          continue;
-        }
-
-        const target = latest.images.find((image) => image.id === imageId);
-        if (!target?.isProcessingEstimate) {
-          return;
-        }
-      }
-    },
-    [refreshImagesSilently]
-  );
+    timer = setTimeout(refreshPendingEstimates, getEstimatePollDelay(progress));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [currentPage, images]);
 
   const handleGenerateScores = useCallback(
     async (imageId: string) => {
@@ -186,9 +162,6 @@ export function StoredImagesLibrary({
             return clone;
           });
         }
-        if (data?.queued) {
-          void pollEstimateCompletion(imageId);
-        }
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to generate score estimate');
@@ -196,7 +169,7 @@ export function StoredImagesLibrary({
         setGeneratingImageId(null);
       }
     },
-    [pollEstimateCompletion]
+    []
   );
 
   const handleClearScores = useCallback(async (imageId: string) => {

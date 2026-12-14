@@ -49,7 +49,7 @@ const scoreSelect = {
 } as const;
 const leagueTotals = { teamScore: true, opponentScore: true, teamPoints: true, opponentPoints: true } as const;
 
-export function bowlingServer(userId: string, tenantId: string) {
+export function bowlingServer(userId: string, tenantId: string, origin: string) {
   const server = new McpServer({ name: 'bowling-scorecard', version: '1.0.0' });
   const ownership = { userId, tenantId, tenant: { memberships: { some: { userId } } } };
   const pagination = (after: string | undefined, limit: number) => ({
@@ -65,7 +65,7 @@ export function bowlingServer(userId: string, tenantId: string) {
   })), limit));
 
   server.registerTool('get_scorecard', {
-    ...descriptor, description: 'Read a saved scorecard by ID. Each complete game has frames 1–9 in frames and frame 10 in tenthFrame, including any bonus rolls.',
+    ...descriptor, description: 'Read a saved scorecard by ID, including an imageUrl for a signed-in browser. Each complete game has frames 1–9 in frames and frame 10 in tenthFrame, including any bonus rolls.',
     inputSchema: { id: z.string().min(1).max(100) }
   }, async ({ id }) => {
     const card = await query(prisma.storedImage.findFirst({
@@ -87,7 +87,8 @@ export function bowlingServer(userId: string, tenantId: string) {
     }));
     if (!card) return { isError: true, content: [{ type: 'text', text: 'Scorecard not found.' }] };
     const { scores, ...summary } = card;
-    return result({ ...summary, games: selectLatestScores(scores) });
+    const imageUrl = new URL(`/api/stored-images/${encodeURIComponent(card.id)}/content`, origin).href;
+    return result({ ...summary, imageUrl, games: selectLatestScores(scores) });
   });
 
   server.registerTool('get_player_scores', {

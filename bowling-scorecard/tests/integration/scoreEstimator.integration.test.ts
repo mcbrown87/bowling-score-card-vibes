@@ -209,55 +209,82 @@ describe('score estimator processor with PostgreSQL', () => {
     await expect(prisma.bowlingScore.findUnique({ where: { id: prior.id } })).resolves.not.toBeNull();
   });
 
-  it('assigns extracted league players to the home and opponent teams by position', async () => {
-    const fixture = await createRequestFixture({ isLeagueGame: true });
-    const [homeTeam, opponentTeam] = await Promise.all([
-      prisma.bowlingTeam.create({
-        data: {
-          name: 'Home Team',
-          normalizedName: 'home team',
-          tenantId: fixture.tenant.id,
-          userId: fixture.user.id
+  it.each(['existing assignments', 'verified history', 'team labels on estimates'] as const)(
+    'persists league team assignments using %s',
+    async (source) => {
+      const fixture = await createRequestFixture({ isLeagueGame: true });
+      const [homeTeam, opponentTeam] = await Promise.all([
+        prisma.bowlingTeam.create({
+          data: {
+            name: 'Home Team',
+            normalizedName: 'home team',
+            tenantId: fixture.tenant.id,
+            userId: fixture.user.id
+          }
+        }),
+        prisma.bowlingTeam.create({
+          data: {
+            name: 'Opponent Team',
+            normalizedName: 'opponent team',
+            tenantId: fixture.tenant.id,
+            userId: fixture.user.id
+          }
+        })
+      ]);
+      const assignments = { teamId: homeTeam.id, opponentTeamId: opponentTeam.id };
+      const games = Array.from({ length: 8 }, (_, index) => buildGame(`League Player ${index + 1}`));
+      if (source === 'existing assignments') {
+        await prisma.storedImage.update({ where: { id: fixture.image.id }, data: assignments });
+      } else {
+        const historicalCard = await prisma.storedImage.create({
+          data: {
+            bucket: fixture.image.bucket,
+            objectKey: `${fixture.user.id}/historical.jpg`,
+            tenantId: fixture.tenant.id,
+            userId: fixture.user.id,
+            isLeagueGame: true,
+            ...assignments
+          }
+        });
+        for (const [gameIndex, game] of games.entries()) {
+          const player = await prisma.player.create({
+            data: {
+              tenantId: fixture.tenant.id,
+              userId: fixture.user.id,
+              name: game.playerName,
+              normalizedName: game.playerName.toLowerCase()
+            }
+          });
+          await prisma.bowlingScore.create({
+            data: {
+              storedImageId: historicalCard.id,
+              gameIndex,
+              playerId: player.id,
+              teamId: gameIndex < 4 ? homeTeam.id : opponentTeam.id,
+              frames: game.frames,
+              isEstimate: source !== 'verified history'
+            }
+          });
         }
-      }),
-      prisma.bowlingTeam.create({
-        data: {
-          name: 'Opponent Team',
-          normalizedName: 'opponent team',
-          tenantId: fixture.tenant.id,
-          userId: fixture.user.id
-        }
-      })
-    ]);
-    await prisma.storedImage.update({
-      where: { id: fixture.image.id },
-      data: { teamId: homeTeam.id, opponentTeamId: opponentTeam.id }
-    });
-    mockRunProvider.mockResolvedValue({
-      games: Array.from({ length: 8 }, (_, index) => buildGame(`League Player ${index + 1}`)),
-      model: 'test-model',
-      rawText: null,
-      usage: null
-    });
+      }
+      mockRunProvider.mockResolvedValue({ games, model: 'test-model', rawText: '' });
 
-    await processScoreEstimatorJob({
-      storedImageId: fixture.image.id,
-      llmRequestId: fixture.request.id
-    });
+      await processScoreEstimatorJob({
+        storedImageId: fixture.image.id,
+        llmRequestId: fixture.request.id
+      });
 
-    const scores = await prisma.bowlingScore.findMany({
-      where: { storedImageId: fixture.image.id },
-      orderBy: { gameIndex: 'asc' }
-    });
-    expect(scores.map((score) => score.teamId)).toEqual([
-      homeTeam.id,
-      homeTeam.id,
-      homeTeam.id,
-      homeTeam.id,
-      opponentTeam.id,
-      opponentTeam.id,
-      opponentTeam.id,
-      opponentTeam.id
-    ]);
-  });
+      const scores = await prisma.bowlingScore.findMany({
+        where: { storedImageId: fixture.image.id },
+        orderBy: { gameIndex: 'asc' }
+      });
+      const expected = assignments;
+      await expect(prisma.storedImage.findUnique({ where: { id: fixture.image.id } }))
+        .resolves.toMatchObject(expected);
+      expect(scores).toHaveLength(8);
+      expect(scores.map((score) => score.teamId)).toEqual(
+        games.map((_, index) => index < 4 ? expected.teamId : expected.opponentTeamId)
+      );
+    }
+  );
 });

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
-import { serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
+import { getActiveEstimate, serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
 
 const STORED_IMAGE_LIMIT = Number(process.env.STORED_IMAGE_LIMIT ?? '50');
 const DEFAULT_PAGE_SIZE = Number.isNaN(STORED_IMAGE_LIMIT) ? 50 : Math.max(1, STORED_IMAGE_LIMIT);
@@ -54,6 +54,40 @@ export async function GET(request: Request) {
       include: storedImageInclude
     });
 
+    const averages = new Map<string, Promise<number | null>>();
+    const serializedImages = await Promise.all(images.map(async (image) => {
+      const serialized = serializeStoredImage(image);
+      const active = getActiveEstimate(image);
+      if (active?.status !== 'pending' || !serialized.estimateProgress) return serialized;
+
+      const key = JSON.stringify([active.provider, active.model, image.isLeagueGame]);
+      let average = averages.get(key);
+      if (!average) {
+        average = prisma.lLMRequest.findMany({
+          where: {
+            status: 'succeeded',
+            durationMs: { gt: 0 },
+            provider: active.provider,
+            OR: [
+              { model: active.model },
+              ...(active.model ? [{ rawRequest: { path: ['providerModel'], equals: active.model } }] : [])
+            ],
+            storedImage: { tenantId: tenantAccess.tenantId, isLeagueGame: image.isLeagueGame }
+          },
+          orderBy: { completedAt: 'desc' },
+          take: 20,
+          select: { durationMs: true }
+        }).then((samples) => samples.length >= 3
+          ? Math.round(samples.reduce((total, sample) => total + (sample.durationMs ?? 0), 0) / samples.length)
+          : null
+        );
+        averages.set(key, average);
+      }
+
+      serialized.estimateProgress.expectedDurationMs = await average;
+      return serialized;
+    }));
+
     return NextResponse.json({
       success: true,
       page,
@@ -61,7 +95,7 @@ export async function GET(request: Request) {
       totalImages,
       totalPages: Math.max(1, Math.ceil(totalImages / pageSize)),
       canEdit: tenantAccess.canEdit,
-      images: images.map((image) => serializeStoredImage(image))
+      images: serializedImages
     });
   } catch (error) {
     return NextResponse.json(

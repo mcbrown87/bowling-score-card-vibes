@@ -7,7 +7,7 @@ import { prisma } from '@/server/db/client';
 import { deleteObject } from '@/server/storage/client';
 import { findOrCreateTeamForName } from '@/server/services/bowlingTeams';
 import { syncLeagueGameResult } from '@/server/services/leagueGameResults';
-import { serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
+import { canAssignStoredImageTeams, serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,7 +72,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         id: true,
         tenantId: true,
         teamId: true,
-        opponentTeamId: true
+        opponentTeamId: true,
+        _count: { select: { scores: true } },
+        llmRequests: storedImageInclude.llmRequests
       }
     });
 
@@ -81,6 +83,15 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
 
     const parsed = teamAssignmentSchema.parse(await request.json());
+
+    const setsTeam = parsed.teamId !== undefined || parsed.teamName !== undefined ||
+      parsed.opponentTeamId !== undefined || parsed.opponentTeamName !== undefined;
+    if (setsTeam && !canAssignStoredImageTeams(storedImage._count.scores, storedImage.llmRequests)) {
+      return NextResponse.json(
+        { success: false, error: 'Wait for the score estimate before assigning teams' },
+        { status: 409 }
+      );
+    }
 
     let teamId = storedImage.teamId;
     let opponentTeamId = storedImage.opponentTeamId;

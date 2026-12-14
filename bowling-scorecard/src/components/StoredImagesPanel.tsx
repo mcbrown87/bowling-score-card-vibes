@@ -7,6 +7,7 @@ import type {
   StoredImageTeamUpdate
 } from '@/types/stored-image';
 import type { Game } from '@/types/bowling';
+import { EstimateStatus } from './EstimateStatus';
 import { Scorecard } from './Scorecard';
 import { FrameCorrectionModal } from './FrameCorrectionModal';
 import { PlayerNameModal } from './PlayerNameModal';
@@ -834,6 +835,8 @@ export function StoredImagesPanel({
     : 0;
   const activeGame = hasScoreEstimates ? gamesForImage[boundedGameIndex] : null;
   const isProcessingActiveImage = Boolean(activeImage?.isProcessingEstimate);
+  const canAssignTeams = hasScoreEstimates && !isProcessingActiveImage &&
+    activeImage?.canAssignTeams !== false;
   const estimateErrorMessage = activeImage?.lastEstimateError ?? null;
   const hasCorrections = showScoreEstimateStatus && activeGame?.isEstimate === false;
 
@@ -1285,8 +1288,10 @@ export function StoredImagesPanel({
             </div>
             {isProcessingActiveImage && (
               <div style={processingBannerStyles}>
-                We queued a fresh AI estimate for this scorecard. This view updates automatically
-                when the results are ready.
+                <EstimateStatus
+                  key={activeImage?.estimateProgress?.startedAt ?? activeImage?.id}
+                  progress={activeImage?.estimateProgress}
+                />
               </div>
             )}
             {estimateErrorMessage && !isProcessingActiveImage && (
@@ -1359,7 +1364,7 @@ export function StoredImagesPanel({
                   <TeamCombobox
                     teams={teams}
                     value={activeImage.team}
-                    disabled={isSavingTeam || isDeletingActiveImage}
+                    disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
                     error={teamError}
                     compact={isCompactLayout}
                     label={activeImage.isLeagueGame ? 'Team 1' : 'Team'}
@@ -1378,7 +1383,7 @@ export function StoredImagesPanel({
                     <TeamCombobox
                       teams={teams.filter((team) => team.id !== activeImage.team?.id)}
                       value={activeImage.opponentTeam}
-                      disabled={isSavingTeam || isDeletingActiveImage}
+                      disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
                       error={teamError}
                       compact={isCompactLayout}
                       label="Team 2"
@@ -1394,14 +1399,16 @@ export function StoredImagesPanel({
                       }}
                     />
                   )}
-                  {activeImage.isLeagueGame && (!activeImage.team || !activeImage.opponentTeam) && (
+                  {(!canAssignTeams || (activeImage.isLeagueGame && (!activeImage.team || !activeImage.opponentTeam))) && (
                     <div
                       style={{
                         ...teamErrorStyles,
                         gridColumn: isCompactLayout ? '1 / -1' : '2 / -1'
                       }}
                     >
-                      Select two teams to complete this league game.
+                      {canAssignTeams
+                        ? 'Select two teams to complete this league game.'
+                        : 'Team selection becomes available after the score estimate returns.'}
                     </div>
                   )}
                 </div>
@@ -1581,13 +1588,13 @@ export function StoredImagesPanel({
               </div>
             ) : (
               <div style={noScoresStyles}>
-                <p style={{ margin: '0 0 12px' }}>
-                  {isProcessingActiveImage
-                    ? 'We queued this image for an AI score estimate. Sit tight—we will refresh as soon as the job finishes.'
-                    : estimateErrorMessage
+                {!isProcessingActiveImage && (
+                  <p style={{ margin: '0 0 12px' }}>
+                    {estimateErrorMessage
                       ? 'We could not generate a score estimate for this upload. You can try again below.'
                       : 'No score estimate yet. Submit this image to generate scores.'}
-                </p>
+                  </p>
+                )}
                 {canEdit && onGenerateScores && (
                   <button
                     type="button"

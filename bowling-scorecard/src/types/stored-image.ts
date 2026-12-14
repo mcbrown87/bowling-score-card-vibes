@@ -64,6 +64,11 @@ export type StoredGameSummary = Game & {
   team: BowlingTeamSummary | null;
 };
 
+export type EstimateProgress = {
+  startedAt: string | null;
+  expectedDurationMs: number | null;
+};
+
 export type StoredImagePayload = {
   id: string;
   bucket?: string;
@@ -79,6 +84,8 @@ export type StoredImagePayload = {
   previewUrl?: string;
   games?: Array<StoredGamePayload | Game>;
   isProcessingEstimate?: boolean;
+  canAssignTeams?: boolean;
+  estimateProgress?: EstimateProgress | null;
   lastEstimateError?: string | null;
 };
 
@@ -95,6 +102,8 @@ export type StoredImageSummary = {
   createdAt: string;
   games: StoredGameSummary[];
   isProcessingEstimate: boolean;
+  canAssignTeams?: boolean;
+  estimateProgress?: EstimateProgress | null;
   lastEstimateError: string | null;
 };
 

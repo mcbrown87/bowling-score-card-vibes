@@ -114,6 +114,8 @@ export const normalizeStoredImage = (
     createdAt,
     games: normalizedGames,
     isProcessingEstimate: Boolean(image.isProcessingEstimate),
+    canAssignTeams: image.canAssignTeams,
+    estimateProgress: image.estimateProgress ?? null,
     lastEstimateError:
       typeof image.lastEstimateError === 'string' && image.lastEstimateError.length > 0
         ? image.lastEstimateError

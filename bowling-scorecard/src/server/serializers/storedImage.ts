@@ -60,6 +60,9 @@ export const storedImageInclude = {
     select: {
       id: true,
       status: true,
+      provider: true,
+      model: true,
+      startedAt: true,
       errorMessage: true,
       createdAt: true,
       updatedAt: true
@@ -84,13 +87,23 @@ export const selectLatestScores = <Score extends { gameIndex: number; isEstimate
     }, {})
   ).sort((a, b) => a.gameIndex - b.gameIndex);
 
+export function canAssignStoredImageTeams(
+  scoreCount: number,
+  requests: { status: string }[]
+) {
+  return scoreCount > 0 &&
+    !requests.some(({ status }) => status === 'queued' || status === 'pending') &&
+    (requests.length === 0 || requests.some(({ status }) => status === 'succeeded'));
+}
+
+export const getActiveEstimate = (image: StoredImageWithRelations) =>
+  image.llmRequests.find(({ status }) => status === 'queued' || status === 'pending');
+
 export const serializeStoredImage = (image: StoredImageWithRelations) => {
   const latestScores = selectLatestScores(image.scores);
   const createdAt = image.createdAt.toISOString();
   const latestRequest = image.llmRequests[0];
-  const activeRequest = image.llmRequests.find((req) =>
-    ['queued', 'pending'].includes(req.status)
-  );
+  const activeRequest = getActiveEstimate(image);
   const lastEstimateError =
     latestRequest && latestRequest.status === 'failed' && latestRequest.errorMessage
       ? latestRequest.errorMessage
@@ -142,7 +155,14 @@ export const serializeStoredImage = (image: StoredImageWithRelations) => {
       frames: score.frames,
       tenthFrame: score.tenthFrame
     })),
+    canAssignTeams: canAssignStoredImageTeams(latestScores.length, image.llmRequests),
     isProcessingEstimate: processing,
+    estimateProgress: activeRequest
+      ? {
+          startedAt: activeRequest.status === 'pending' ? activeRequest.startedAt.toISOString() : null,
+          expectedDurationMs: null as number | null
+        }
+      : null,
     lastEstimateError
   };
 };

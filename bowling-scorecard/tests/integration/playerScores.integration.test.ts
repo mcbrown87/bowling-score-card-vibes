@@ -50,10 +50,12 @@ it('pages effective player games, filters uploads, and scopes access', async () 
 
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'integration-test', version: '1.0.0' });
-  const server = bowlingServer(user.id, tenant.id);
+  const server = bowlingServer(user.id, tenant.id, 'https://bowling.example');
   await server.connect(serverTransport);
   await client.connect(clientTransport);
   try {
+    const card = await client.callTool({ name: 'get_scorecard', arguments: { id: 'card-a' } });
+    expect(card.structuredContent).toHaveProperty('imageUrl', 'https://bowling.example/api/stored-images/card-a/content');
     expect((await client.listTools()).tools.map(({ name }) => name)).toContain('get_player_scores');
     const response = await client.callTool({ name: 'get_player_scores', arguments: input });
     expect(response.structuredContent).toMatchObject({

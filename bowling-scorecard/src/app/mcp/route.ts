@@ -31,7 +31,7 @@ async function handle(request: Request) {
   if (request.method !== 'POST') {
     return new Response(null, { status: 405, headers: { ...privateHeaders, Allow: 'POST' } });
   }
-  const server = bowlingServer(grant.userId, grant.tenantId);
+  const server = bowlingServer(grant.userId, grant.tenantId, config.origin);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true

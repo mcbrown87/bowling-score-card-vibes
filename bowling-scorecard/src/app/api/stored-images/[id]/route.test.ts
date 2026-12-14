@@ -99,6 +99,7 @@ jest.mock('@/server/services/leagueGameResults', () => ({
 }));
 
 jest.mock('@/server/serializers/storedImage', () => ({
+  ...jest.requireActual('@/server/serializers/storedImage'),
   storedImageInclude: { include: 'relations' },
   serializeStoredImage
 }));
@@ -119,10 +120,25 @@ describe('/api/stored-images/[id] team assignment', () => {
       userId: 'user-1',
       canEdit: true
     });
-    storedImageFindUnique.mockResolvedValue({ id: 'image-1', tenantId: 'tenant-1' });
+    storedImageFindUnique.mockResolvedValue({ id: 'image-1', tenantId: 'tenant-1', _count: { scores: 8 }, llmRequests: [] });
     storedImageUpdate.mockResolvedValue({ id: 'image-1' });
     bowlingScoreFindMany.mockResolvedValue([]);
     serializeStoredImage.mockReturnValue({ id: 'image-1', team: null });
+  });
+
+  it.each(['queued', 'pending', 'failed'])('blocks team entry when the estimate is %s', async (status) => {
+    storedImageFindUnique.mockResolvedValue({
+      id: 'image-1',
+      tenantId: 'tenant-1',
+      _count: { scores: 0 },
+      llmRequests: [{ status }]
+    });
+    const { PATCH } = await import('./route');
+    const response = await PATCH(buildRequest({ teamName: 'New Team' }), context);
+
+    expect(response.status).toBe(409);
+    expect(findOrCreateTeamForName).not.toHaveBeenCalled();
+    expect(storedImageUpdate).not.toHaveBeenCalled();
   });
 
   it('requires authentication', async () => {
@@ -223,6 +239,8 @@ describe('/api/stored-images/[id] team assignment', () => {
     storedImageFindUnique.mockResolvedValue({
       id: 'image-1',
       tenantId: 'tenant-1',
+      _count: { scores: 8 },
+      llmRequests: [],
       teamId: 'team-1',
       opponentTeamId: null
     });
@@ -243,10 +261,12 @@ describe('/api/stored-images/[id] team assignment', () => {
     storedImageFindUnique.mockResolvedValue({
       id: 'image-1',
       tenantId: 'tenant-1',
+      _count: { scores: 8 },
+      llmRequests: [],
       teamId: 'team-1',
       opponentTeamId: null
     });
-    bowlingTeamFindUnique.mockResolvedValue({ id: 'team-2', tenantId: 'tenant-1' });
+    bowlingTeamFindUnique.mockResolvedValue({ id: 'team-2', tenantId: 'tenant-1', _count: { scores: 8 }, llmRequests: [] });
     storedImageUpdate.mockResolvedValue({
       id: 'image-1',
       isLeagueGame: true,
@@ -276,6 +296,8 @@ describe('/api/stored-images/[id] team assignment', () => {
     storedImageFindUnique.mockResolvedValue({
       id: 'image-1',
       tenantId: 'tenant-1',
+      _count: { scores: 8 },
+      llmRequests: [],
       teamId: 'team-1',
       opponentTeamId: 'team-2'
     });
