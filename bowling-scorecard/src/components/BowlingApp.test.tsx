@@ -5,6 +5,9 @@ import { extractScoresFromImage } from '../utils/scoreExtractor';
 
 jest.mock('../utils/scoreExtractor');
 
+const mockRouter = { push: jest.fn() };
+jest.mock('next/navigation', () => ({ useRouter: () => mockRouter }));
+
 const mockedExtractScores = extractScoresFromImage as jest.MockedFunction<typeof extractScoresFromImage>;
 
 const buildSampleGame = (playerName: string, baseScore: number): Game => {
@@ -115,6 +118,22 @@ test('renders scorecards after OCR extraction completes', async () => {
 
   expect(playerOneBadges.length).toBeGreaterThan(0);
   expect(playerTwoBadges.length).toBeGreaterThan(0);
+});
+
+test('opens the queued scorecard in Library as soon as the upload is accepted', async () => {
+  mockedExtractScores.mockResolvedValue({
+    success: true,
+    queued: true,
+    storedImage: { id: 'queued-image', bucket: 'scores', objectKey: 'score.jpg' }
+  });
+
+  render(<BowlingApp />);
+  fireEvent.change(screen.getByLabelText('Upload scorecard'), {
+    target: { files: [new File(['fake-bowling'], 'score.jpg', { type: 'image/jpeg' })] }
+  });
+
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/library?imageId=queued-image'));
+  expect(global.fetch).not.toHaveBeenCalled();
 });
 
 test('disables image upload for read-only tenant access', async () => {

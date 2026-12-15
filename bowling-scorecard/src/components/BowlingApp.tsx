@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 
+import { useRouter } from 'next/navigation';
 import { Camera, ImagePlus } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
@@ -150,6 +151,7 @@ type BowlingAppProps = {
 };
 
 function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
+  const router = useRouter();
   const [games, setGames] = useState<Game[]>([]);
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
@@ -304,11 +306,7 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
               setPreviewPlaceholder('Preview unavailable for this format, please review the extracted frames below.');
             }
           } else if (result.success && result.queued && result.storedImage) {
-            setGames([]);
-            setCurrentGameIndex(0);
-            setActiveStoredImageId(result.storedImage.id);
-            setErrorDiagnostics(null);
-            setExtractionError(null);
+            router.push(`/library?imageId=${encodeURIComponent(result.storedImage.id)}`);
           } else {
             const message = result.error || 'Failed to extract scores';
             reportExtractionFailure(message, {
@@ -671,10 +669,7 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
           disabled={uploadControlsLocked}
         />
         <div role="status">
-          {isProcessing && <p style={heroSubtextStyles}>Processing scorecard…</p>}
-          {!isProcessing && activeStoredImageId && !displayedGame && (
-            <p style={heroSubtextStyles}>Queued for scoring. Check Library for progress.</p>
-          )}
+          {isProcessing && <p style={heroSubtextStyles}>Uploading scorecard…</p>}
         </div>
       </section>
 
