@@ -89,7 +89,8 @@ export function bowlingServer(userId: string, tenantId: string, origin: string) 
     if (!card) return { isError: true, content: [{ type: 'text', text: 'Scorecard not found.' }] };
     const { scores, ...summary } = card;
     const imageUrl = new URL(`/api/stored-images/${encodeURIComponent(card.id)}/content`, origin).href;
-    return result({ ...summary, imageUrl, games: selectLatestScores(scores) });
+    const games = selectLatestScores(scores).map(({ isEstimate, ...game }) => game);
+    return result({ ...summary, imageUrl, games });
   });
 
   server.registerTool('get_player_scores', {

@@ -25,7 +25,6 @@ type Row = {
   gameIndex: number;
   totalScore: number | null;
   isLeagueGame: boolean;
-  isEstimate: boolean;
   team: { id: string; name: string } | null;
   frames?: Prisma.JsonValue;
   tenthFrame?: Prisma.JsonValue;
@@ -51,7 +50,7 @@ export async function getPlayerScores(userId: string, tenantId: string, input: I
 
   const rows = await prisma.$queryRaw<Row[]>`
     SELECT score.id, card.id AS "scorecardId", card."createdAt", score."gameIndex",
-      score."totalScore", card."isLeagueGame", score."isEstimate",
+      score."totalScore", card."isLeagueGame",
       CASE WHEN team.id IS NOT NULL THEN json_build_object('id', team.id, 'name', team.name) END AS team
       ${includeFrames ? Prisma.sql`, score.frames, score."tenthFrame"` : Prisma.empty}
     FROM bowling_scores score

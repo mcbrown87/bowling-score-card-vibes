@@ -22,7 +22,7 @@ it('pages effective player games, filters uploads, and scopes access', async () 
   await prisma.storedImage.create({
     data: {
       ...owner, id: 'card-a', bucket: 'test', objectKey: 'a', createdAt, isLeagueGame: true,
-      scores: { create: [score, { ...score, gameIndex: 1 }, { ...score, gameIndex: 1, isEstimate: false, playerId: null }, { ...score, gameIndex: 2 }] }
+      scores: { create: [score, { ...score, gameIndex: 1 }, { ...score, gameIndex: 1, totalScore: 211, isEstimate: false, playerId: null }, { ...score, gameIndex: 2 }] }
     }
   });
   await prisma.storedImage.create({
@@ -56,11 +56,26 @@ it('pages effective player games, filters uploads, and scopes access', async () 
   try {
     const card = await client.callTool({ name: 'get_scorecard', arguments: { id: 'card-a' } });
     expect(card.structuredContent).toHaveProperty('imageUrl', 'https://bowling.example/api/stored-images/card-a/content');
+    expect(card.structuredContent).toMatchObject({
+      games: [
+        { gameIndex: 0, totalScore: 210 },
+        { gameIndex: 1, totalScore: 211 },
+        { gameIndex: 2, totalScore: 210 }
+      ]
+    });
     expect((await client.listTools()).tools.map(({ name }) => name)).toContain('get_player_scores');
     const response = await client.callTool({ name: 'get_player_scores', arguments: input });
     expect(response.structuredContent).toMatchObject({
       items: [{ id: first.items[0].id, tenthFrame }], nextCursor: first.nextCursor
     });
+    for (const [result, field] of [[card, 'games'], [response, 'items']] as const) {
+      const games = result.structuredContent?.[field];
+      expect(games).toEqual(expect.any(Array));
+      for (const game of games as unknown[]) {
+        expect(game).not.toHaveProperty('isEstimate');
+      }
+      expect(result.content).toEqual([{ type: 'text', text: JSON.stringify(result.structuredContent) }]);
+    }
     const stats = await client.callTool({
       name: 'get_player_stats', arguments: { playerId: player.id, leagueOnly: true }
     });

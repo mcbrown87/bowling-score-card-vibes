@@ -150,7 +150,7 @@ filter the scorecard upload timestamp, using an inclusive start and exclusive
 end. Set `leagueOnly` to true for league games. False or omission returns both
 types. Set `includeFrames` to true for the same frame fields as `get_scorecard`.
 Each item includes the score ID, scorecard ID, upload timestamp (`createdAt`),
-total score, league and estimate flags, and the stored team when available.
+total score, league flag, and the stored team when available.
 Session ID, game number, and lineup position are null.
 
 Pages contain 20 items by default and support `pageSize` from 1 to 50. Pass
