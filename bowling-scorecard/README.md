@@ -168,3 +168,27 @@ complete frames. Compare `gameCount`, `scoredGameCount`, and `frameGameCount`
 to see the coverage. `rackStats` uses the UI's bowling calculations.
 `frameStrikes` and each entry in `frames` count strikes on the opening
 delivery only. Per-frame points include earned bonuses.
+
+### MCP team rosters and attendance
+
+Call `list_team_players` with a `teamId` from `list_teams`. The tool returns
+players linked by saved scorecards or explicit roster status records. Each item
+includes `teamId`, `playerId`, `playerName`, and `membershipStatus`. An associated
+player is active by default unless disabled for that team. The status applies
+only to that team. Pass `nextCursor` as `after` with the same team and filter
+until it is null.
+
+For a current regular-roster attendance leaderboard, use
+`membershipStatus: "active"` and exclude substitutes identified by the requester
+or a separate roster source by passing their IDs in `excludePlayerIds`. Omit
+the status filter to include disabled players when
+requested, or use `membershipStatus: "disabled"` to review them separately.
+The app currently returns `isSubstitute: null` for unknown designation. If
+substitute status is unknown, identify the result as attendance for the active
+roster and disclose that substitute eligibility could not be verified.
+
+For historical attendance, use dated roster records from an authoritative
+source when available to determine eligibility for each session. The app
+currently returns `membershipHistoryAvailable: false`. Use current membership
+for questions about the current roster and report historical eligibility as
+unknown when dated records are unavailable.

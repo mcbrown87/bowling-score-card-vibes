@@ -7,6 +7,8 @@ import { POST } from './route';
 jest.mock('@/server/db/client', () => ({
   prisma: {
     mcpGrant: { findFirst: jest.fn() },
+    bowlingTeam: { findFirst: jest.fn() },
+    $queryRaw: jest.fn(),
     storedImage: { findFirst: jest.fn(), findMany: jest.fn() }
   }
 }));
@@ -16,7 +18,7 @@ const token = 'a'.repeat(43);
 const findGrant = jest.mocked(prisma.mcpGrant.findFirst);
 const findCard = jest.mocked(prisma.storedImage.findFirst);
 
-function call(args: { id: string }, bearer?: string) {
+function call(args: Record<string, unknown>, bearer?: string, tool = 'get_scorecard') {
   return POST(new Request(endpoint, {
     method: 'POST',
     headers: {
@@ -26,7 +28,7 @@ function call(args: { id: string }, bearer?: string) {
     },
     body: JSON.stringify({
       jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'get_scorecard', arguments: args }
+      params: { name: tool, arguments: args }
     })
   }));
 }
@@ -83,4 +85,56 @@ it('scopes a detail query to the grant owner and workspace, with live membership
       tenant: { memberships: { some: { userId: 'user' } } }
     }
   }));
+});
+
+describe('list_team_players', () => {
+  const findTeam = jest.mocked(prisma.bowlingTeam.findFirst);
+  const findRoster = jest.mocked(prisma.$queryRaw);
+
+  beforeEach(() => {
+    findGrant.mockResolvedValue({ userId: 'user', tenantId: 'tenant', scope: 'bowling:read' } as never);
+  });
+
+  it('checks team ownership before reading the roster', async () => {
+    findTeam.mockResolvedValue(null);
+    const response = await call({ teamId: 'unavailable' }, token, 'list_team_players');
+    expect((await response.json()).result).toMatchObject({ isError: true });
+    expect(findTeam).toHaveBeenCalledWith({
+      where: {
+        id: 'unavailable', userId: 'user', tenantId: 'tenant',
+        tenant: { memberships: { some: { userId: 'user' } } }
+      },
+      select: { id: true }
+    });
+    expect(findRoster).not.toHaveBeenCalled();
+  });
+
+  it('returns team-specific status and paginates an unfiltered roster', async () => {
+    findTeam.mockResolvedValue({ id: 'team' } as never);
+    findRoster.mockResolvedValue([
+      { playerId: 'a', playerName: 'A', membershipStatus: 'active' },
+      { playerId: 'b', playerName: 'B', membershipStatus: 'disabled' }
+    ]);
+    const first = await call({ teamId: 'team', limit: 1 }, token, 'list_team_players');
+    expect((await first.json()).result.structuredContent).toEqual({
+      items: [{ teamId: 'team', playerId: 'a', playerName: 'A', membershipStatus: 'active', isSubstitute: null }],
+      nextCursor: 'a',
+      membershipHistoryAvailable: false
+    });
+
+    findRoster.mockResolvedValue([{ playerId: 'b', playerName: 'B', membershipStatus: 'disabled' }]);
+    const second = await call({
+      teamId: 'team', after: 'a', membershipStatus: 'disabled', excludePlayerIds: ['sub']
+    }, token, 'list_team_players');
+    expect((await second.json()).result.structuredContent).toMatchObject({
+      items: [{ teamId: 'team', playerId: 'b', membershipStatus: 'disabled' }],
+      nextCursor: null
+    });
+    const [, ...params] = findRoster.mock.calls[1];
+    expect(params).toEqual(expect.arrayContaining([
+      expect.objectContaining({ sql: 'AND COALESCE(status."isDisabled", false) = ?', values: [true] }),
+      expect.objectContaining({ sql: 'AND player.id NOT IN (?)', values: ['sub'] }),
+      expect.objectContaining({ sql: 'AND player.id > ?', values: ['a'] })
+    ]));
+  });
 });

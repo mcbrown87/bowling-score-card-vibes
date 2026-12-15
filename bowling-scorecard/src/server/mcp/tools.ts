@@ -6,6 +6,7 @@ import { selectLatestScores } from '@/server/serializers/storedImage';
 import { scope } from './config';
 import { getPlayerStats, playerStatsInput } from './playerStats';
 import { getPlayerScores, playerScoresInput } from './playerScores';
+import { findTeamPlayers } from './teamPlayers';
 
 const pageInput = {
   after: z.string().min(1).max(100).optional(),
@@ -108,6 +109,30 @@ export function bowlingServer(userId: string, tenantId: string, origin: string) 
   }, async ({ after, limit = 20 }) => page(await query(prisma.bowlingTeam.findMany({
     ...pagination(after, limit), select: { id: true, name: true }
   })), limit));
+
+  server.registerTool('list_team_players', {
+    ...descriptor,
+    description: 'List players associated with a team ID from list_teams and their current team-specific membership status. Omit membershipStatus for all players, or filter to active or disabled. For current regular-roster attendance leaderboards, use membershipStatus active and pass known substitute IDs in excludePlayerIds by default. Include disabled members or known substitutes only when explicitly requested. Substitute designation and historical membership dates are unavailable in saved bowling data. Pass nextCursor as after with the same team and filter.',
+    inputSchema: {
+      ...pageInput,
+      teamId: z.string().min(1).max(100),
+      membershipStatus: z.enum(['active', 'disabled']).optional(),
+      excludePlayerIds: z.array(z.string().min(1).max(100)).max(50).optional()
+    }
+  }, async ({ teamId, membershipStatus, excludePlayerIds = [], after, limit = 20 }) => {
+    const team = await query(prisma.bowlingTeam.findFirst({
+      where: { ...ownership, id: teamId }, select: { id: true }
+    }));
+    if (!team) return { isError: true, content: [{ type: 'text', text: 'Team not found.' }] };
+
+    const rows = await query(findTeamPlayers(userId, tenantId, teamId, membershipStatus, excludePlayerIds, after, limit));
+    const items = rows.slice(0, limit).map((row) => ({ ...row, teamId, isSubstitute: null }));
+    return result({
+      items,
+      nextCursor: rows.length > limit ? items[limit - 1].playerId : null,
+      membershipHistoryAvailable: false
+    });
+  });
 
   server.registerTool('list_players', {
     ...descriptor, description: 'List bowling players you own in the connected workspace.', inputSchema: pageInput
