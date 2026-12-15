@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import { AppHeader } from './AppHeader';
 
@@ -11,16 +11,6 @@ jest.mock('next-auth/react', () => ({
 }));
 
 describe('AppHeader', () => {
-  const originalInnerWidth = window.innerWidth;
-
-  afterEach(() => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      writable: true,
-      value: originalInnerWidth
-    });
-  });
-
   it('shows Upload navigation when upload access is allowed', () => {
     render(<AppHeader userLabel="Signed in as Owner" canUpload />);
 
@@ -34,22 +24,13 @@ describe('AppHeader', () => {
     expect(screen.getByRole('link', { name: 'Library' })).toBeVisible();
   });
 
-  it('centers the mobile nav across visible read-only items', async () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      writable: true,
-      value: 390
-    });
-
+  it('marks the active tab and exposes the account control', () => {
     render(<AppHeader userLabel="Signed in as Member" canUpload={false} />);
-    act(() => {
-      window.dispatchEvent(new Event('resize'));
-    });
 
-    const nav = await screen.findByRole('navigation', { name: 'Primary navigation' });
+    const nav = within(screen.getByRole('navigation', { name: 'Primary navigation' }));
 
-    expect(nav.firstElementChild).toHaveStyle({
-      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))'
-    });
+    expect(nav.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getAllByRole('link')).toHaveLength(3);
+    expect(nav.getByRole('button', { name: 'Open account menu' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -1,14 +1,11 @@
 import Link from 'next/link';
 
 import { AdminConsole } from '@/components/AdminConsole';
-import { AppHeader } from '@/components/AppHeader';
-import { auth } from '@/server/auth';
-import { getTenantAccessForSession } from '@/server/auth/tenant';
+import { getAppSession } from '@/app/(scorecards)/session';
 import { prisma } from '@/server/db/client';
 
 export default async function AdminPage() {
-  const session = await auth();
-  const tenantAccess = session?.user ? await getTenantAccessForSession(session) : null;
+  const session = await getAppSession();
 
   if (!session?.user) {
     return (
@@ -27,11 +24,6 @@ export default async function AdminPage() {
   if (session.user.role !== 'ADMIN') {
     return (
       <main>
-        <AppHeader
-          userLabel={`Signed in as ${session.user.name ?? session.user.email}`}
-          isAdmin={false}
-          canUpload={tenantAccess?.canEdit ?? false}
-        />
         <div style={{ maxWidth: '880px', margin: '0 auto', padding: '40px 16px' }}>
           <div
             style={{
@@ -98,11 +90,6 @@ export default async function AdminPage() {
         minHeight: '100vh'
       }}
     >
-      <AppHeader
-        userLabel={`Signed in as ${session.user.name ?? session.user.email}`}
-        isAdmin
-        canUpload={tenantAccess?.canEdit ?? false}
-      />
       <AdminConsole
         initialUsers={users}
         initialTenants={tenants.map((tenant) => ({

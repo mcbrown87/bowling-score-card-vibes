@@ -1,13 +1,10 @@
 import Link from 'next/link';
 
-import { AppHeader } from '@/components/AppHeader';
 import { PlayerGamesBrowser } from '@/components/PlayerGamesBrowser';
-import { auth } from '@/server/auth';
-import { getTenantAccessForSession } from '@/server/auth/tenant';
+import { getAppSession } from '@/app/(scorecards)/session';
 
 export default async function PlayersPage() {
-  const session = await auth();
-  const tenantAccess = session?.user ? await getTenantAccessForSession(session) : null;
+  const session = await getAppSession();
 
   if (!session?.user) {
     return (
@@ -25,11 +22,6 @@ export default async function PlayersPage() {
 
   return (
     <main>
-      <AppHeader
-        userLabel={`Signed in as ${session.user.name ?? session.user.email}`}
-        isAdmin={session.user.role === 'ADMIN'}
-        canUpload={tenantAccess?.canEdit ?? false}
-      />
       <div style={{ padding: '0 16px 16px', maxWidth: '1200px', margin: '0 auto' }}>
         <PlayerGamesBrowser
           showScoreEstimateStatus={process.env.SHOW_SCORE_ESTIMATE_STATUS === 'true'}

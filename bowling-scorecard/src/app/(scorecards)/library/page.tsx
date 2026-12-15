@@ -1,8 +1,8 @@
 import Link from 'next/link';
 
 import { AppHeader } from '@/components/AppHeader';
-import { auth } from '@/server/auth';
-import { getTenantAccessForSession } from '@/server/auth/tenant';
+import styles from '@/components/AppHeader.module.css';
+import { getAppSession } from '@/app/(scorecards)/session';
 import { StoredImagesLibrary } from '@/components/StoredImagesLibrary';
 
 type LibraryPageProps = {
@@ -10,8 +10,7 @@ type LibraryPageProps = {
 };
 
 export default async function LibraryPage({ searchParams }: LibraryPageProps) {
-  const session = await auth();
-  const tenantAccess = session?.user ? await getTenantAccessForSession(session) : null;
+  const session = await getAppSession();
   const e2eBypassEnabled =
     process.env.NODE_ENV !== 'production' && searchParams?.e2e === '1';
   const initialImageId =
@@ -47,14 +46,8 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
   }
 
   return (
-    <main>
-      <AppHeader
-        userLabel={`Signed in as ${
-          session?.user?.name ?? session?.user?.email ?? 'E2E Test User'
-        }`}
-        isAdmin={session?.user?.role === 'ADMIN'}
-        canUpload={tenantAccess?.canEdit ?? false}
-      />
+    <main className={session?.user ? undefined : styles.shell}>
+      {!session?.user && <AppHeader userLabel="Signed in as E2E Test User" canUpload={false} />}
       <div style={{ padding: '0 16px 16px', maxWidth: '1200px', margin: '0 auto' }}>
         <StoredImagesLibrary
           initialImageId={initialImageId}
