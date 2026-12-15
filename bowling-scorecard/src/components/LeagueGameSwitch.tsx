@@ -8,6 +8,7 @@ type LeagueGameSwitchProps = {
   disabled?: boolean;
   onChange: (checked: boolean) => void;
   compact?: boolean;
+  fullWidth?: boolean;
 };
 
 const controlStyles: CSSProperties = {
@@ -57,7 +58,8 @@ export function LeagueGameSwitch({
   checked,
   disabled = false,
   onChange,
-  compact = false
+  compact = false,
+  fullWidth = false
 }: LeagueGameSwitchProps) {
   return (
     <button
@@ -73,7 +75,7 @@ export function LeagueGameSwitch({
         minHeight: compact ? '44px' : controlStyles.minHeight,
         padding: compact ? '6px' : controlStyles.padding,
         gap: compact ? '6px' : controlStyles.gap,
-        maxWidth: compact ? '72px' : '320px',
+        maxWidth: fullWidth ? undefined : compact ? '72px' : '320px',
         backgroundColor: checked ? 'rgba(30, 64, 175, 0.35)' : 'rgba(15, 23, 42, 0.75)',
         borderColor: checked ? '#60a5fa' : '#475569',
         cursor: disabled ? 'not-allowed' : 'pointer',

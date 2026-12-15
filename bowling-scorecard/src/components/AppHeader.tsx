@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Home, Images, MoreHorizontal, Shield, Trophy, Users } from 'lucide-react';
+import { Home, Images, CircleUser, Shield, Trophy, Users } from 'lucide-react';
 import { SignOutButton } from './auth/SignOutButton';
 
 type AppHeaderProps = {
@@ -62,27 +62,11 @@ const mobileHeaderStyles: CSSProperties = {
   padding: 'calc(8px + env(safe-area-inset-top)) 14px 10px'
 };
 
-const mobileTitleStackStyles: CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  minWidth: 0
-};
-
 const mobileTitleStyles: CSSProperties = {
   fontWeight: 800,
   fontSize: '15px',
   color: '#f8fafc',
   lineHeight: 1.2
-};
-
-const mobileSubtitleStyles: CSSProperties = {
-  color: '#93c5fd',
-  fontSize: '12px',
-  lineHeight: 1.3,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  maxWidth: '62vw'
 };
 
 const mobileBottomNavStyles: CSSProperties = {
@@ -292,29 +276,7 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
     return (
       <>
         <header style={mobileHeaderStyles}>
-          <div style={topRowStyles}>
-            <div style={mobileTitleStackStyles}>
-              <span style={mobileTitleStyles}>Bowling Scorecard</span>
-              <span style={mobileSubtitleStyles}>{userLabel}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              style={{
-                ...mobileNavItemStyles,
-                minHeight: '44px',
-                width: '44px',
-                borderRadius: '999px',
-                border: '1px solid #475569',
-                background: '#0f172a',
-                padding: 0
-              }}
-              aria-label="Open navigation menu"
-              aria-expanded={drawerOpen}
-            >
-              <MoreHorizontal size={22} aria-hidden="true" />
-            </button>
-          </div>
+          <span style={mobileTitleStyles}>Bowling Scorecard</span>
         </header>
 
         <nav style={mobileBottomNavStyles} aria-label="Primary navigation">
@@ -339,11 +301,11 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
               type="button"
               onClick={() => setDrawerOpen(true)}
               style={drawerOpen || isAdminRoute ? mobileNavItemActiveStyles : mobileNavItemStyles}
-              aria-label="Open more navigation"
+              aria-label="Open account menu"
               aria-expanded={drawerOpen}
             >
-              <MoreHorizontal size={20} aria-hidden="true" />
-              <span>More</span>
+              <CircleUser size={20} aria-hidden="true" />
+              <span>Account</span>
             </button>
           </div>
         </nav>
@@ -358,38 +320,27 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
               style={drawerPanelStyles}
               role="dialog"
               aria-modal="true"
-              aria-label="Navigation menu"
+              aria-label="Account menu"
               onClick={(event) => event.stopPropagation()}
             >
               <div style={drawerHandleStyles} aria-hidden="true" />
               <div style={drawerHeaderStyles}>
                 <div>
-                  <h2 style={drawerTitleStyles}>Menu</h2>
+                  <h2 style={drawerTitleStyles}>Account</h2>
                   <p style={drawerUserStyles}>{userLabel}</p>
                 </div>
                 <button
                   type="button"
                   style={drawerCloseStyles}
                   onClick={() => setDrawerOpen(false)}
-                  aria-label="Close navigation menu"
+                  aria-label="Close account menu"
                 >
                   ×
                 </button>
               </div>
 
-              <div style={drawerListStyles}>
-                {primaryNavItems.map(({ href, label, Icon, active }) => (
-                  <Link
-                    key={`drawer-${href}`}
-                    href={href}
-                    style={active ? drawerLinkActiveStyles : drawerLinkStyles}
-                    aria-current={active ? 'page' : undefined}
-                  >
-                    <Icon size={20} aria-hidden="true" />
-                    <span>{label}</span>
-                  </Link>
-                ))}
-                {isAdmin && (
+              {isAdmin && (
+                <div style={drawerListStyles}>
                   <Link
                     href="/admin"
                     style={isAdminRoute ? drawerLinkActiveStyles : drawerLinkStyles}
@@ -398,8 +349,8 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
                     <Shield size={20} aria-hidden="true" />
                     <span>Admin</span>
                   </Link>
-                )}
-              </div>
+                </div>
+              )}
 
               <div
                 style={{

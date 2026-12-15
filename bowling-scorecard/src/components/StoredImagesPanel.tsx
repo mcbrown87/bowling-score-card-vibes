@@ -1354,9 +1354,9 @@ export function StoredImagesPanel({
                   }}
                 >
                   <LeagueGameSwitch
+                    fullWidth
                     checked={activeImage.isLeagueGame}
                     disabled={isSavingTeam || isDeletingActiveImage}
-                    compact={isCompactLayout}
                     onChange={(isLeagueGame) => {
                       void handleUpdateTeam({ isLeagueGame });
                     }}

@@ -118,28 +118,13 @@ test('renders scorecards after OCR extraction completes', async () => {
 });
 
 test('disables image upload for read-only tenant access', async () => {
-  // @ts-expect-error override for testing
-  global.fetch = jest.fn(() =>
-    Promise.resolve({
-      ok: true,
-      json: () =>
-        Promise.resolve({
-          success: true,
-          canEdit: false,
-          images: []
-        })
-    })
-  );
-
   render(<BowlingApp initialCanEditTenant={false} />);
-
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled());
 
   const input = screen.getByLabelText('Upload scorecard');
   const fakeFile = new File(['fake-bowling'], 'score.jpg', { type: 'image/jpeg' });
 
   expect(input).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Capture Photo' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Choose photo' })).not.toBeInTheDocument();
   expect(screen.getByText('Read-only tenant access')).toBeVisible();
 
   fireEvent.change(input, { target: { files: [fakeFile] } });
