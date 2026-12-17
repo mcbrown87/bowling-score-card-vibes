@@ -61,7 +61,7 @@ export const extractScoresFromImage = async (
       body: JSON.stringify({
         imageDataUrl,
         fileName,
-        isLeagueGame: Boolean(options.isLeagueGame)
+        isLeagueGame: options.isLeagueGame
       })
     });
 

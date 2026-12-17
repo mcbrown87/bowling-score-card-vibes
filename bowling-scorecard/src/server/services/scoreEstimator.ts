@@ -63,7 +63,9 @@ export const processScoreEstimatorJob = async ({
         storedImageId: true,
         provider: true,
         model: true,
-        promptId: true
+        promptId: true,
+        rawRequest: true,
+        status: true
       }
     });
 
@@ -86,7 +88,13 @@ export const processScoreEstimatorJob = async ({
     const normalizedImage = await normalizeImageDataUrl(dataUrl);
 
     const extractionPrompt = getBowlingExtractionPrompt(storedImage.isLeagueGame);
+    const inferLeagueGame = llmRequest.status !== 'succeeded' &&
+      llmRequest.rawRequest !== null &&
+      typeof llmRequest.rawRequest === 'object' &&
+      !Array.isArray(llmRequest.rawRequest) &&
+      llmRequest.rawRequest.inferLeagueGame === true;
     const rawRequestData: Prisma.JsonObject = {
+      inferLeagueGame,
       prompt: extractionPrompt,
       providerModel,
       existingStoredImage: storedImage.id,
@@ -140,13 +148,16 @@ export const processScoreEstimatorJob = async ({
         ));
       }
 
-      const teams = card.isLeagueGame && storedImage.isLeagueGame
+      const isLeagueGame = card.isLeagueGame ||
+        (inferLeagueGame && result.games.length === LEAGUE_GAME_PLAYER_COUNT);
+      const teams = isLeagueGame
         ? await estimateLeagueTeams(tx, card, players.map((player) => player?.id ?? null))
-        : card;
-      if (teams.teamId !== card.teamId || teams.opponentTeamId !== card.opponentTeamId) {
+        : { teamId: card.teamId, opponentTeamId: card.opponentTeamId };
+      if (isLeagueGame !== card.isLeagueGame ||
+          teams.teamId !== card.teamId || teams.opponentTeamId !== card.opponentTeamId) {
         await tx.storedImage.update({
           where: { id: card.id },
-          data: teams
+          data: { ...teams, isLeagueGame }
         });
       }
 
@@ -162,7 +173,7 @@ export const processScoreEstimatorJob = async ({
             llmRequestId,
             playerId: player?.id ?? null,
             teamId:
-              card.isLeagueGame && storedImage.isLeagueGame
+              isLeagueGame
                 ? index < LEAGUE_GAME_PLAYER_COUNT / 2
                   ? teams.teamId
                   : teams.opponentTeamId

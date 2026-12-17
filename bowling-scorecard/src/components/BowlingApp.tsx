@@ -9,7 +9,6 @@ import type { CSSProperties } from 'react';
 import { Scorecard } from './Scorecard';
 import { FrameCorrectionModal } from './FrameCorrectionModal';
 import { PlayerNameModal } from './PlayerNameModal';
-import { LeagueGameSwitch } from './LeagueGameSwitch';
 import { Game } from '../types/bowling';
 import { extractScoresFromImage } from '../utils/scoreExtractor';
 import { initClientDiagnostics, logClientEvent } from '../utils/clientDiagnostics';
@@ -155,7 +154,6 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
   const [activeStoredImageId, setActiveStoredImageId] = useState<string | null>(null);
   const [correctionError, setCorrectionError] = useState<string | null>(null);
   const canEditTenant = initialCanEditTenant;
-  const [isLeagueGameUpload, setIsLeagueGameUpload] = useState(false);
   const isDesktopKeyboardMode = useDesktopKeyboardMode();
 
   const tagGamesAsEstimates = useCallback((items: Game[]) => {
@@ -277,8 +275,7 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
         
         try {
           const result = await extractScoresFromImage(imageData, {
-            fileName: file.name,
-            isLeagueGame: isLeagueGameUpload
+            fileName: file.name
           });
           
           if (result.success && result.games && result.games.length > 0) {
@@ -565,12 +562,6 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
           <>
             <p style={heroSubtextStyles}>Take a photo or choose one.</p>
             <div style={uploadActionsStyles}>
-              <LeagueGameSwitch
-                fullWidth
-                checked={isLeagueGameUpload}
-                onChange={setIsLeagueGameUpload}
-                disabled={uploadControlsLocked}
-              />
               <button
                 type="button"
                 style={{ ...buttonStyles, opacity: uploadControlsLocked ? 0.55 : 1 }}

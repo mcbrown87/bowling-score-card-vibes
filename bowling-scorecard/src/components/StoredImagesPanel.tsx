@@ -1558,7 +1558,7 @@ export function StoredImagesPanel({
                   <LeagueGameSwitch
                     fullWidth
                     checked={activeImage.isLeagueGame}
-                    disabled={isSavingTeam || isDeletingActiveImage}
+                    disabled={activeImage.isProcessingEstimate || isSavingTeam || isDeletingActiveImage}
                     onChange={(isLeagueGame) => {
                       void handleUpdateTeam({ isLeagueGame });
                     }}

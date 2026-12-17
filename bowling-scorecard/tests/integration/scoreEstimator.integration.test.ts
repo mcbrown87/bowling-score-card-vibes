@@ -52,7 +52,7 @@ const buildGame = (playerName: string, totalScore = 20) => ({
   }
 });
 
-async function createRequestFixture(options: { isLeagueGame?: boolean } = {}) {
+async function createRequestFixture(options: { isLeagueGame?: boolean; inferLeagueGame?: boolean } = {}) {
   const fixture = await createTenantUserFixture(`estimator-${Date.now()}`);
   const image = await prisma.storedImage.create({
     data: {
@@ -75,7 +75,8 @@ async function createRequestFixture(options: { isLeagueGame?: boolean } = {}) {
       promptId: prompt.id,
       provider: 'openai',
       model: 'test-model',
-      status: 'queued'
+      status: 'queued',
+      rawRequest: { inferLeagueGame: options.inferLeagueGame ?? false }
     }
   });
 
@@ -178,6 +179,27 @@ describe('score estimator processor with PostgreSQL', () => {
       prisma.lLMRequest.findUniqueOrThrow({ where: { id: fixture.request.id } })
     ).resolves.toMatchObject({ status: 'failed', errorMessage: 'provider unavailable' });
     await expect(prisma.bowlingScore.findUnique({ where: { id: prior.id } })).resolves.not.toBeNull();
+  });
+
+  it.each([
+    { rowCount: 7, inferLeagueGame: true, expected: false },
+    { rowCount: 8, inferLeagueGame: true, expected: true },
+    { rowCount: 9, inferLeagueGame: true, expected: false },
+    { rowCount: 8, inferLeagueGame: false, expected: false }
+  ])('classifies $rowCount rows with inference set to $inferLeagueGame', async ({
+    rowCount, inferLeagueGame, expected
+  }) => {
+    const fixture = await createRequestFixture({ inferLeagueGame });
+    const games = Array.from({ length: rowCount }, (_, index) => buildGame(`Player ${index + 1}`));
+    mockRunProvider.mockResolvedValue({ games, model: 'test-model', rawText: '' });
+
+    await processScoreEstimatorJob({
+      storedImageId: fixture.image.id,
+      llmRequestId: fixture.request.id
+    });
+
+    await expect(prisma.storedImage.findUniqueOrThrow({ where: { id: fixture.image.id } }))
+      .resolves.toMatchObject({ isLeagueGame: expected });
   });
 
   it('rejects incomplete league results before replacing existing estimates', async () => {

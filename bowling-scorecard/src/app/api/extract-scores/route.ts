@@ -24,7 +24,7 @@ const requestSchema = z.object({
     .regex(/^data:.*;base64,/u, 'imageDataUrl must be a base64 data URL'),
   prompt: z.string().optional(),
   fileName: z.string().optional(),
-  isLeagueGame: z.boolean().optional().default(false)
+  isLeagueGame: z.boolean().optional()
 });
 
 export const dynamic = 'force-dynamic';
@@ -109,6 +109,7 @@ export async function POST(request: Request) {
       Key: objectKey
     });
 
+    const isLeagueGame = parsed.isLeagueGame ?? false;
     const storedImage = await prisma.storedImage.create({
       data: {
         userId: user.id,
@@ -118,15 +119,16 @@ export async function POST(request: Request) {
         originalFileName: parsed.fileName ?? null,
         contentType: mediaType,
         sizeBytes: imageBuffer.length,
-        isLeagueGame: parsed.isLeagueGame
+        isLeagueGame
       }
     });
 
     const providerModel = await getProviderModel(provider);
-    const requestPrompt = getBowlingExtractionPrompt(parsed.isLeagueGame, parsed.prompt);
+    const requestPrompt = getBowlingExtractionPrompt(isLeagueGame, parsed.prompt);
 
     const rawRequestData: Prisma.JsonObject = {
       prompt: requestPrompt,
+      inferLeagueGame: parsed.isLeagueGame === undefined,
       providerModel,
       imageMetadata,
       convertedImage: normalizedImage.converted
@@ -134,9 +136,9 @@ export async function POST(request: Request) {
 
     const [promptRecord] = await prisma.$transaction([
       prisma.prompt.upsert({
-        where: { version: PROMPT_VERSION(parsed.isLeagueGame) },
+        where: { version: PROMPT_VERSION(isLeagueGame) },
         update: { content: requestPrompt },
-        create: { version: PROMPT_VERSION(parsed.isLeagueGame), content: requestPrompt }
+        create: { version: PROMPT_VERSION(isLeagueGame), content: requestPrompt }
       })
     ]);
 
