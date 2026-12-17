@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SCORECARD_PAGE_SIZE, storedImagesKey, storedImagesPageQuery } from '@/utils/scorecardQueries';
 import { useRouter } from 'next/navigation';
 import type {
   StoredGameSummary,
-  StoredImageSummary,
-  TeamRosterStatusMap
+  StoredImageSummary
 } from '@/types/stored-image';
 import {
   buildFrameTrendSeries,
@@ -14,7 +15,6 @@ import {
 } from '@/utils/playerFrameHeatmap';
 import { aggregateBowlingStats } from '@/utils/playerBowlingStats';
 import {
-  loadStoredImages,
   loadTeamRosterStatus,
   saveTeamRosterPlayerStatus
 } from '@/utils/storedImages';
@@ -108,7 +108,16 @@ const gameLimitOptions = [
   { label: 'Last 25 games', value: 25 }
 ];
 
-const PLAYER_GAMES_PAGE_SIZE = 50;
+const EMPTY_IMAGES: StoredImageSummary[] = [];
+const EMPTY_ROSTER: Record<string, boolean> = {};
+
+function subscribeToResize(callback: () => void) {
+  window.addEventListener('resize', callback);
+  return () => window.removeEventListener('resize', callback);
+}
+
+const getStackedLayout = () => window.innerWidth < 900;
+const getServerLayout = () => false;
 const rollingAverageOptions = [3, 6, 9];
 type RollingAverageDisplayMode = 'averageAndStdDev' | 'averageOnly' | 'hidden';
 type FrameTrendDisplayMode = 'rawAndAverage' | 'averageOnly' | 'rawOnly' | 'hidden';
@@ -985,63 +994,47 @@ export function PlayerGamesBrowser({
   mode = 'players',
   showScoreEstimateStatus = false
 }: PlayerGamesBrowserProps) {
-  const [images, setImages] = useState<StoredImageSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedPlayerKey, setSelectedPlayerKey] = useState<string | null>(null);
-  const [selectedGameKey, setSelectedGameKey] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const firstPageQuery = useQuery(storedImagesPageQuery(1));
+  const firstPage = firstPageQuery.data;
+  const remainingPages = useQueries({
+    queries: Array.from({ length: Math.max(0, (firstPage?.totalPages ?? 1) - 1) }, (_, index) =>
+      storedImagesPageQuery(index + 2)
+    ),
+    combine: (results) => ({
+      images: results.flatMap((result) => result.data?.images ?? []),
+      isPending: results.some((result) => result.isPending),
+      isFetching: results.some((result) => result.isFetching),
+      error: results.find((result) => result.error)?.error
+    })
+  });
+  const images = useMemo(
+    () => firstPage ? [...firstPage.images, ...remainingPages.images] : EMPTY_IMAGES,
+    [firstPage, remainingPages.images]
+  );
+  const isLoading = firstPageQuery.isPending || remainingPages.isPending;
+  const isRefreshing = firstPageQuery.isFetching || remainingPages.isFetching;
+  const canEditTenant = firstPage?.canEdit ?? false;
+  const [actionError, setError] = useState<string | null>(null);
+  const [chosenPlayerKey, setSelectedPlayerKey] = useState<string | null>(null);
+  const [chosenGameKey, setSelectedGameKey] = useState<string | null>(null);
   const [gameLimit, setGameLimit] = useState(0);
   const [rollingAverageWindow, setRollingAverageWindow] = useState(rollingAverageOptions[0]);
   const [timelineMetricKey, setTimelineMetricKey] = useState<TimelineMetricKey>('score');
   const [showScoreLine, setShowScoreLine] = useState(true);
   const [rollingAverageDisplayMode, setRollingAverageDisplayMode] =
     useState<RollingAverageDisplayMode>('averageAndStdDev');
-  const [isStackedLayout, setIsStackedLayout] = useState(false);
+  const isStackedLayout = useSyncExternalStore(subscribeToResize, getStackedLayout, getServerLayout);
   const [showAllRosterPlayers, setShowAllRosterPlayers] = useState(false);
-  const [teamRosterStatus, setTeamRosterStatus] = useState<TeamRosterStatusMap>({});
-  const [canEditTenant, setCanEditTenant] = useState(true);
   const rosterLongPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const router = useRouter();
   const isHoverCapable = useDesktopKeyboardMode();
   const copy = gamesBrowserCopy[mode];
 
-  useEffect(() => {
-    const updateLayout = () => {
-      if (typeof window === 'undefined') {
-        return;
-      }
-      setIsStackedLayout(window.innerWidth < 900);
-    };
-    updateLayout();
-    window.addEventListener('resize', updateLayout);
-    return () => window.removeEventListener('resize', updateLayout);
-  }, []);
-
-  const fetchImages = useCallback(async () => {
-    setIsLoading(true);
+  const fetchImages = () => {
     setError(null);
-    try {
-      const firstPage = await loadStoredImages(1, PLAYER_GAMES_PAGE_SIZE);
-      setCanEditTenant(firstPage.canEdit);
-      const remainingPages =
-        firstPage.totalPages > 1
-          ? await Promise.all(
-              Array.from({ length: firstPage.totalPages - 1 }, (_, index) =>
-                loadStoredImages(index + 2, PLAYER_GAMES_PAGE_SIZE)
-              )
-            )
-          : [];
-      setImages([firstPage, ...remainingPages].flatMap((page) => page.images));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load your uploads');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchImages();
-  }, [fetchImages]);
+    void queryClient.invalidateQueries({ queryKey: storedImagesKey });
+  };
 
   useEffect(
     () => () => {
@@ -1106,60 +1099,20 @@ export function PlayerGamesBrowser({
     });
   }, [images, mode]);
 
-  useEffect(() => {
-    if (players.length === 0) {
-      setSelectedPlayerKey(null);
-      setSelectedGameKey(null);
-      return;
-    }
-
-    if (!selectedPlayerKey || !players.some((player) => player.playerKey === selectedPlayerKey)) {
-      setSelectedPlayerKey(players[0].playerKey);
-      setSelectedGameKey(getNewestPlayerGame(players[0].games)?.key ?? null);
-    }
-  }, [players, selectedPlayerKey]);
-
-  useEffect(() => {
-    const activePlayer = players.find((player) => player.playerKey === selectedPlayerKey);
-    if (activePlayer && activePlayer.games.length > 0) {
-      if (!selectedGameKey || !activePlayer.games.some((entry) => entry.key === selectedGameKey)) {
-        setSelectedGameKey(getNewestPlayerGame(activePlayer.games)?.key ?? null);
-      }
-    }
-  }, [players, selectedPlayerKey, selectedGameKey]);
-
-  const selectedPlayerGroup = useMemo(
-    () => players.find((player) => player.playerKey === selectedPlayerKey) ?? null,
-    [players, selectedPlayerKey]
-  );
-
-  useEffect(() => {
-    if (mode !== 'teams' || !selectedPlayerGroup) {
-      return;
-    }
-
-    let isCurrent = true;
-    loadTeamRosterStatus(selectedPlayerGroup.playerKey)
-      .then((status) => {
-        if (!isCurrent) {
-          return;
-        }
-        setTeamRosterStatus((current) => ({
-          ...current,
-          [selectedPlayerGroup.playerKey]: status
-        }));
-      })
-      .catch((err) => {
-        if (!isCurrent) {
-          return;
-        }
-        setError(err instanceof Error ? err.message : 'Failed to load team roster status');
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [mode, selectedPlayerGroup]);
+  const selectedPlayerGroup = players.find((player) => player.playerKey === chosenPlayerKey)
+    ?? players[0] ?? null;
+  const selectedPlayerKey = selectedPlayerGroup?.playerKey ?? null;
+  const selectedGameKey = selectedPlayerGroup?.games.some((entry) => entry.key === chosenGameKey)
+    ? chosenGameKey : getNewestPlayerGame(selectedPlayerGroup?.games ?? [])?.key ?? null;
+  const rosterKey = ['team-roster', selectedPlayerKey] as const;
+  const rosterQuery = useQuery({
+    queryKey: rosterKey,
+    queryFn: () => loadTeamRosterStatus(selectedPlayerKey!),
+    enabled: mode === 'teams' && selectedPlayerKey !== null
+  });
+  const teamRosterStatus = rosterQuery.data ?? EMPTY_ROSTER;
+  const error = actionError ?? firstPageQuery.error?.message ?? remainingPages.error?.message
+    ?? rosterQuery.error?.message ?? null;
 
   const toggleTeamRosterPlayer = useCallback(
     (player: Pick<TeamRosterEntry, 'playerId' | 'playerName' | 'isDisabled'>) => {
@@ -1185,51 +1138,28 @@ export function PlayerGamesBrowser({
         return;
       }
 
-      setTeamRosterStatus((current) => {
-        const next = { ...current };
-        const teamStatus = { ...(next[selectedPlayerGroup.playerKey] ?? {}) };
+      const key = ['team-roster', selectedPlayerGroup.playerKey] as const;
+      void (async () => {
+        await queryClient.cancelQueries({ queryKey: key });
+        const previous = queryClient.getQueryData<Record<string, boolean>>(key) ?? EMPTY_ROSTER;
+        const next = { ...previous };
         if (nextDisabled) {
-          teamStatus[playerId] = true;
+          next[playerId] = true;
         } else {
-          delete teamStatus[playerId];
+          delete next[playerId];
         }
-
-        if (Object.keys(teamStatus).length > 0) {
-          next[selectedPlayerGroup.playerKey] = teamStatus;
-        } else {
-          delete next[selectedPlayerGroup.playerKey];
-        }
-        return next;
-      });
-
-      saveTeamRosterPlayerStatus(selectedPlayerGroup.playerKey, playerId, nextDisabled)
-        .then((status) => {
-          setTeamRosterStatus((current) => ({
-            ...current,
-            [selectedPlayerGroup.playerKey]: status
-          }));
-        })
-        .catch((err) => {
+        queryClient.setQueryData(key, next);
+        try {
+          const status = await saveTeamRosterPlayerStatus(selectedPlayerGroup.playerKey, playerId, nextDisabled);
+          queryClient.setQueryData(key, status);
+        } catch (err) {
           setError(err instanceof Error ? err.message : 'Failed to save team roster status');
-          setTeamRosterStatus((current) => {
-            const next = { ...current };
-            const teamStatus = { ...(next[selectedPlayerGroup.playerKey] ?? {}) };
-            if (nextDisabled) {
-              delete teamStatus[playerId];
-            } else {
-              teamStatus[playerId] = true;
-            }
-
-            if (Object.keys(teamStatus).length > 0) {
-              next[selectedPlayerGroup.playerKey] = teamStatus;
-            } else {
-              delete next[selectedPlayerGroup.playerKey];
-            }
-            return next;
-          });
-        });
+          queryClient.setQueryData(key, previous);
+          void queryClient.invalidateQueries({ queryKey: key });
+        }
+      })();
     },
-    [canEditTenant, mode, selectedPlayerGroup]
+    [canEditTenant, mode, queryClient, selectedPlayerGroup]
   );
 
   const clearRosterLongPressTimer = useCallback(() => {
@@ -1331,7 +1261,7 @@ export function PlayerGamesBrowser({
         lastPlayed: string;
       }
     >();
-    const selectedTeamRosterStatus = teamRosterStatus[selectedPlayerGroup.playerKey] ?? {};
+    const selectedTeamRosterStatus = teamRosterStatus;
 
     visiblePlayerGames.forEach((entry) => {
       entry.games.forEach((game) => {
@@ -1553,7 +1483,7 @@ export function PlayerGamesBrowser({
     }
     const imageIndex = images.findIndex((image) => image.id === selectedGame.image.id);
     if (imageIndex >= 0) {
-      params.set('page', String(Math.floor(imageIndex / PLAYER_GAMES_PAGE_SIZE) + 1));
+      params.set('page', String(Math.floor(imageIndex / SCORECARD_PAGE_SIZE) + 1));
     }
     router.push(`/library?${params.toString()}`);
   }, [images, mode, router, selectedGame]);
@@ -1600,19 +1530,20 @@ export function PlayerGamesBrowser({
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <span style={summaryPillStyles}>
-            {players.length} {copy.summaryLabel} · {totalGamesCount}{' '}
-            {totalGamesCount === 1 ? copy.itemSingular : copy.itemPlural}
-          </span>
+          {!isLoading && (
+            <span style={summaryPillStyles}>
+              {players.length} {copy.summaryLabel} · {totalGamesCount}{' '}
+              {totalGamesCount === 1 ? copy.itemSingular : copy.itemPlural}
+            </span>
+          )}
           <button
             type="button"
-            onClick={() => {
-              void fetchImages();
-            }}
+            onClick={fetchImages}
             style={actionButtonStyles}
-            disabled={isLoading}
+            disabled={isRefreshing}
+            aria-busy={isRefreshing}
           >
-            {isLoading ? 'Refreshing…' : 'Refresh'}
+            Refresh
           </button>
         </div>
       </div>
@@ -1623,7 +1554,8 @@ export function PlayerGamesBrowser({
           <button
             type="button"
             onClick={() => {
-              void fetchImages();
+              fetchImages();
+              if (rosterQuery.isError) void rosterQuery.refetch();
             }}
             style={actionButtonStyles}
           >
@@ -1636,7 +1568,7 @@ export function PlayerGamesBrowser({
         <p style={{ color: '#7dd3fc', margin: '4px 0 0' }}>{copy.loadingText}</p>
       )}
 
-      {!isLoading && players.length === 0 && (
+      {!isLoading && !error && players.length === 0 && (
         <div style={emptyStateStyles}>
           <p style={{ margin: 0, fontWeight: 700, color: '#f8fafc' }}>
             {copy.emptyTitle}
@@ -1647,7 +1579,7 @@ export function PlayerGamesBrowser({
         </div>
       )}
 
-      {players.length > 0 && (
+      {!isLoading && players.length > 0 && (
         <div style={stackedLayout}>
           {!isStackedLayout && (
             <div style={panelStyles}>

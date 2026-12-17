@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { ScorecardQueryProvider } from './ScorecardQueryProvider';
+import { fireEvent, render as renderComponent, screen, waitFor, within } from '@testing-library/react';
 import { PlayerGamesBrowser } from './PlayerGamesBrowser';
 import {
   loadStoredImages,
@@ -7,6 +9,8 @@ import {
 } from '@/utils/storedImages';
 
 const mockRouterPush = jest.fn();
+
+const render = (ui: ReactElement) => renderComponent(ui, { wrapper: ScorecardQueryProvider });
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -273,7 +277,7 @@ describe('PlayerGamesBrowser', () => {
     render(<PlayerGamesBrowser mode="teams" />);
 
     expect(await screen.findByText('Games by team')).toBeVisible();
-    expect(screen.getByText('2 teams · 3 scorecards')).toBeVisible();
+    expect(await screen.findByText('2 teams · 3 scorecards')).toBeVisible();
     const wednesdayButton = screen.getByRole('button', {
       name: /Wednesday League 2 scorecards/i
     });
@@ -359,7 +363,7 @@ describe('PlayerGamesBrowser', () => {
 
     fireEvent.contextMenu(within(roster).getByRole('row', { name: /Bob 1 156 156/i }));
 
-    expect(mockedSaveTeamRosterPlayerStatus).toHaveBeenCalledWith('team-1', 'player-bob', true);
+    await waitFor(() => expect(mockedSaveTeamRosterPlayerStatus).toHaveBeenCalledWith('team-1', 'player-bob', true));
     await waitFor(() => expect(within(roster).queryByText('Bob')).not.toBeInTheDocument());
     expect(screen.getByLabelText(/Show all/)).toBeVisible();
     expect(screen.getByText('Show all (1 disabled)')).toBeVisible();
@@ -370,7 +374,7 @@ describe('PlayerGamesBrowser', () => {
     expect(inactiveBobRow).toBeVisible();
     fireEvent.click(within(inactiveBobRow).getByRole('button', { name: 'Enable' }));
 
-    expect(mockedSaveTeamRosterPlayerStatus).toHaveBeenCalledWith('team-1', 'player-bob', false);
+    await waitFor(() => expect(mockedSaveTeamRosterPlayerStatus).toHaveBeenCalledWith('team-1', 'player-bob', false));
     await waitFor(() => expect(screen.queryByText('Show all (1 disabled)')).not.toBeInTheDocument());
     expect(within(roster).getByRole('row', { name: /Bob 1 156 156/i })).toBeVisible();
   });
@@ -703,8 +707,8 @@ describe('PlayerGamesBrowser', () => {
 
     await waitFor(() => expect(mockedLoadStoredImages).toHaveBeenCalledTimes(2));
 
-    expect(mockedLoadStoredImages).toHaveBeenNthCalledWith(1, 1, 50);
-    expect(mockedLoadStoredImages).toHaveBeenNthCalledWith(2, 2, 50);
+    expect(mockedLoadStoredImages).toHaveBeenNthCalledWith(1, 1, 50, expect.any(AbortSignal));
+    expect(mockedLoadStoredImages).toHaveBeenNthCalledWith(2, 2, 50, expect.any(AbortSignal));
     expect(await screen.findByText('2 players · 4 games')).toBeVisible();
     expect(screen.getByRole('button', { name: /Alice 3 games/i })).toBeVisible();
     expect(screen.getByLabelText('Games shown')).toHaveValue('0');

@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type {
   BowlingTeamSummary,
@@ -95,7 +95,8 @@ const metaHintStyles: CSSProperties = {
 
 const imageMetaRowStyles: CSSProperties = {
   maxWidth: '720px',
-  margin: '12px auto 0',
+  marginTop: '12px',
+  marginInline: 'auto',
   display: 'grid',
   gridTemplateColumns: 'minmax(0, 1fr) minmax(220px, 280px)',
   gap: '12px',
@@ -530,24 +531,15 @@ const modalTitleStyles: CSSProperties = {
 
 const compactLayoutQuery = '(max-width: 640px), (pointer: coarse)';
 
-const useCompactLibraryLayout = () => {
-  const [isCompact, setIsCompact] = useState(false);
+function subscribeToCompactLayout(callback: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(compactLayoutQuery);
+  query.addEventListener('change', callback);
+  return () => query.removeEventListener('change', callback);
+}
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return undefined;
-    }
-
-    const mediaQuery = window.matchMedia(compactLayoutQuery);
-    const handleChange = () => setIsCompact(mediaQuery.matches);
-
-    handleChange();
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
-
-  return isCompact;
-};
+const getCompactLayout = () => window.matchMedia?.(compactLayoutQuery).matches ?? false;
+const getServerCompactLayout = () => false;
 
 const formatFileSize = (size: number | null) => {
   if (!size || size <= 0) {
@@ -782,8 +774,16 @@ export function StoredImagesPanel({
   onRequestNextImagePage,
   showScoreEstimateStatus = false
 }: StoredImagesPanelProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [activeGameIndex, setActiveGameIndex] = useState(0);
+  const [imageSelection, setImageSelection] = useState<{
+    page: typeof pageSelectionKey;
+    id: string;
+    index: number;
+  } | null>(null);
+  const linkedImageIndex = images.findIndex((image) => image.id === initialImageId);
+  const [activeGameIndex, setActiveGameIndex] = useState(() => {
+    const linkedGameIndex = images[linkedImageIndex]?.games.findIndex((game) => game.gameIndex === initialGameIndex) ?? -1;
+    return Math.max(0, linkedGameIndex);
+  });
   const [editingFrameIndex, setEditingFrameIndex] = useState<number | null>(null);
   const [isRenamingPlayer, setIsRenamingPlayer] = useState(false);
   const [pendingPlayerName, setPendingPlayerName] = useState('');
@@ -803,7 +803,7 @@ export function StoredImagesPanel({
   const hasImages = images.length > 0;
   const resetInitialSelectionRef = useRef({ imageId: initialImageId, gameIndex: initialGameIndex });
   const isDesktopKeyboardMode = useDesktopKeyboardMode();
-  const isCompactLayout = useCompactLibraryLayout();
+  const isCompactLayout = useSyncExternalStore(subscribeToCompactLayout, getCompactLayout, getServerCompactLayout);
 
   useEffect(() => {
     if (
@@ -815,10 +815,14 @@ export function StoredImagesPanel({
     }
   }, [initialGameIndex, initialImageId]);
 
-  const boundedImageIndex = useMemo(
-    () => (hasImages ? Math.min(activeIndex, images.length - 1) : 0),
-    [activeIndex, hasImages, images.length]
-  );
+  const selectionOnPage = imageSelection?.page === pageSelectionKey ? imageSelection : null;
+  const selectedImageIndex = selectionOnPage
+    ? images.findIndex((image) => image.id === selectionOnPage.id)
+    : linkedImageIndex;
+  const fallbackIndex = selectionOnPage?.index ?? initialActiveIndex ?? 0;
+  const boundedImageIndex = selectedImageIndex >= 0
+    ? selectedImageIndex
+    : Math.max(0, Math.min(fallbackIndex, images.length - 1));
 
   const activeImage = hasImages ? images[boundedImageIndex] : null;
   const previewAspectRatio = isCompactLayout ? 16 / 9 : 4 / 3;
@@ -866,21 +870,6 @@ export function StoredImagesPanel({
   }, [boundedImageIndex, imageAspectRatios, images]);
 
   useEffect(() => {
-    if (!initialSelectionAppliedRef.current && initialImageId) {
-      return;
-    }
-    setActiveIndex(0);
-  }, [images.length, initialImageId]);
-
-  useEffect(() => {
-    if (typeof initialActiveIndex !== 'number' || !Number.isFinite(initialActiveIndex)) {
-      return;
-    }
-    const nextIndex = Math.max(0, Math.min(images.length - 1, Math.floor(initialActiveIndex)));
-    setActiveIndex(nextIndex);
-  }, [images.length, initialActiveIndex, pageSelectionKey]);
-
-  useEffect(() => {
     if (skipNextGameResetRef.current) {
       skipNextGameResetRef.current = false;
       return;
@@ -909,7 +898,7 @@ export function StoredImagesPanel({
     }
 
     skipNextGameResetRef.current = true;
-    setActiveIndex(imageIndex);
+    setImageSelection({ page: pageSelectionKey, id: initialImageId, index: imageIndex });
 
     const games = images[imageIndex]?.games ?? [];
     if (initialGameIndex !== null) {
@@ -920,7 +909,7 @@ export function StoredImagesPanel({
     }
 
     initialSelectionAppliedRef.current = true;
-  }, [hasImages, images, initialGameIndex, initialImageId, isLoading]);
+  }, [hasImages, images, initialGameIndex, initialImageId, isLoading, pageSelectionKey]);
 
   useEffect(() => {
     setEditingFrameIndex(null);
@@ -1195,19 +1184,21 @@ export function StoredImagesPanel({
 
   const handlePreviousImage = useCallback(() => {
     if (canGoPrev) {
-      setActiveIndex((index) => Math.max(0, index - 1));
+      const index = boundedImageIndex - 1;
+      setImageSelection({ page: pageSelectionKey, id: images[index].id, index });
       return;
     }
     onRequestPreviousImagePage?.();
-  }, [canGoPrev, onRequestPreviousImagePage]);
+  }, [boundedImageIndex, canGoPrev, images, onRequestPreviousImagePage, pageSelectionKey]);
 
   const handleNextImage = useCallback(() => {
     if (canGoNext) {
-      setActiveIndex((index) => Math.min(images.length - 1, index + 1));
+      const index = boundedImageIndex + 1;
+      setImageSelection({ page: pageSelectionKey, id: images[index].id, index });
       return;
     }
     onRequestNextImagePage?.();
-  }, [canGoNext, images.length, onRequestNextImagePage]);
+  }, [boundedImageIndex, canGoNext, images, onRequestNextImagePage, pageSelectionKey]);
 
   return (
     <section

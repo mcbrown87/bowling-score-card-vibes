@@ -123,14 +123,14 @@ export const normalizeStoredImage = (
   };
 };
 
-export async function loadStoredImages(page = 1, pageSize?: number): Promise<StoredImagesPage> {
+export async function loadStoredImages(page = 1, pageSize?: number, signal?: AbortSignal): Promise<StoredImagesPage> {
   const params = new URLSearchParams();
   params.set('page', String(page));
   if (typeof pageSize === 'number' && Number.isFinite(pageSize) && pageSize > 0) {
     params.set('pageSize', String(Math.floor(pageSize)));
   }
 
-  const response = await fetch(`/api/stored-images?${params.toString()}`);
+  const response = await fetch(`/api/stored-images?${params.toString()}`, { signal });
   const data = await response.json();
 
   if (!response.ok || !data?.success) {

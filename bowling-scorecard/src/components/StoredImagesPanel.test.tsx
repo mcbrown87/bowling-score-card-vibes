@@ -143,6 +143,22 @@ describe('StoredImagesPanel', () => {
     expect(screen.getByRole('button', { name: 'Edit frame 1' })).toBeVisible();
   });
 
+  it('keeps the selected scorecard when a refresh inserts another image', () => {
+    const first = buildImageSummary();
+    const second = { ...first, id: 'image-2', originalFileName: 'second.jpg' };
+    const newest = { ...first, id: 'image-3', originalFileName: 'newest.jpg' };
+    const props = { isLoading: false, error: null, onRetry: jest.fn(), initialActiveIndex: 0 };
+    const { rerender } = render(<StoredImagesPanel {...props} images={[first, second]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
+    expect(screen.getByAltText('Uploaded scorecard second.jpg')).toBeVisible();
+
+    rerender(<StoredImagesPanel {...props} images={[newest, first, second]} />);
+
+    expect(screen.getByAltText('Uploaded scorecard second.jpg')).toBeVisible();
+    expect(screen.getByText('Image 3 of 3')).toBeVisible();
+  });
+
   it('allows selecting a frame in desktop mode and exposes keyboard editing state', () => {
     render(
       <StoredImagesPanel

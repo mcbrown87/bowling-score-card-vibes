@@ -1,6 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { Camera, ImagePlus } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -15,6 +16,7 @@ import { initClientDiagnostics, logClientEvent } from '../utils/clientDiagnostic
 import { saveStoredGameCorrection } from '../utils/storedImages';
 import { useDesktopKeyboardMode } from '../utils/useDesktopKeyboardMode';
 import { useDesktopScoreCorrection } from '../utils/useDesktopScoreCorrection';
+import { storedImagesKey } from '../utils/scorecardQueries';
 import { createEmptyGame } from '../utils/gameCreation';
 
 type ErrorDiagnostics = {
@@ -152,6 +154,7 @@ type BowlingAppProps = {
 
 function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [games, setGames] = useState<Game[]>([]);
   const [currentGameIndex, setCurrentGameIndex] = useState(0);
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
@@ -306,6 +309,8 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
               setPreviewPlaceholder('Preview unavailable for this format, please review the extracted frames below.');
             }
           } else if (result.success && result.queued && result.storedImage) {
+            await queryClient.cancelQueries({ queryKey: storedImagesKey });
+            await queryClient.invalidateQueries({ queryKey: storedImagesKey, refetchType: 'none' });
             router.push(`/library?imageId=${encodeURIComponent(result.storedImage.id)}`);
           } else {
             const message = result.error || 'Failed to extract scores';

@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { ScorecardQueryProvider } from './ScorecardQueryProvider';
+import { fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
 import { StoredImagesLibrary } from './StoredImagesLibrary';
 import {
   loadBowlingTeams,
@@ -7,6 +9,8 @@ import {
   saveStoredImageTeam
 } from '@/utils/storedImages';
 import { createEmptyGame } from '@/utils/gameCreation';
+
+const render = (ui: ReactElement) => renderComponent(ui, { wrapper: ScorecardQueryProvider });
 
 jest.mock('@/utils/storedImages', () => ({
   loadBowlingTeams: jest.fn(),
@@ -72,7 +76,7 @@ const buildPage = (page: number, imageCount = 50, totalPages = 2) => ({
 
 beforeEach(() => {
   mockedLoadBowlingTeams.mockResolvedValue([{ id: 'team-1', name: 'Wednesday League' }]);
-  mockedLoadStoredImages.mockResolvedValue(buildPage(1));
+  mockedLoadStoredImages.mockReset().mockResolvedValue(buildPage(1));
   mockedSaveStoredGameCorrection.mockImplementation(async (_imageId, gameIndex, game) => ({
     ...game,
     id: `saved-${gameIndex}`,
@@ -120,11 +124,22 @@ describe('StoredImagesLibrary', () => {
     expect(screen.queryByRole('button', { name: 'Previous Page' })).not.toBeInTheDocument();
   });
 
+  it('shows cached scorecards immediately on returning to Library', async () => {
+    const { rerender } = render(<StoredImagesLibrary />);
+    await screen.findByText('Image 1 of 75');
+
+    rerender(<div>Players</div>);
+    rerender(<StoredImagesLibrary />);
+
+    expect(screen.getByText('Image 1 of 75')).toBeVisible();
+    expect(screen.queryByText('Loading your uploads…')).not.toBeInTheDocument();
+    expect(mockedLoadStoredImages).toHaveBeenCalledTimes(1);
+  });
+
   it('continues across page boundaries with the same previous and next image controls', async () => {
     mockedLoadStoredImages
       .mockResolvedValueOnce(buildPage(1, 50))
-      .mockResolvedValueOnce(buildPage(2, 25))
-      .mockResolvedValueOnce(buildPage(1, 50));
+      .mockResolvedValueOnce(buildPage(2, 25));
 
     render(<StoredImagesLibrary />);
 
@@ -134,15 +149,15 @@ describe('StoredImagesLibrary', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Next →' }));
     }
 
-    await waitFor(() => expect(mockedLoadStoredImages).toHaveBeenLastCalledWith(2, 50));
+    await waitFor(() => expect(mockedLoadStoredImages).toHaveBeenLastCalledWith(2, 50, expect.any(AbortSignal)));
     expect(await screen.findByText('Image 51 of 75')).toBeVisible();
     expect(screen.getByAltText('Uploaded scorecard score-page-2-1.jpg')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: '← Previous' }));
 
-    await waitFor(() => expect(mockedLoadStoredImages).toHaveBeenLastCalledWith(1, 50));
     expect(await screen.findByText('Image 50 of 75')).toBeVisible();
     expect(screen.getByAltText('Uploaded scorecard score-page-1-50.jpg')).toBeVisible();
+    expect(mockedLoadStoredImages).toHaveBeenCalledTimes(2);
   });
 
   it('saves a new player score using the next unused game index', async () => {

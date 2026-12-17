@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { ScorecardQueryProvider } from './ScorecardQueryProvider';
+import { fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
 import BowlingApp from './BowlingApp';
 import { Game } from '../types/bowling';
 import { extractScoresFromImage } from '../utils/scoreExtractor';
+
+const render = (ui: ReactElement) => renderComponent(ui, { wrapper: ScorecardQueryProvider });
 
 jest.mock('../utils/scoreExtractor');
 

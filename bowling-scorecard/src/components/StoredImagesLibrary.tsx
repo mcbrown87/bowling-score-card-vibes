@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useQuery, useQueryClient, type QueryFilters } from '@tanstack/react-query';
 import { getEstimatePollDelay } from '@/utils/estimateTiming';
+import { bowlingTeamsKey, SCORECARD_PAGE_SIZE, storedImagesKey, storedImagesPageQuery } from '@/utils/scorecardQueries';
 import { StoredImagesPanel } from './StoredImagesPanel';
 import type {
   BowlingTeamSummary,
@@ -13,7 +15,6 @@ import type {
 import type { Game } from '@/types/bowling';
 import {
   loadBowlingTeams,
-  loadStoredImages,
   normalizeStoredImage,
   saveStoredImageTeam,
   saveStoredGameCorrection
@@ -27,7 +28,8 @@ type StoredImagesLibraryProps = {
   showScoreEstimateStatus?: boolean;
 };
 
-const LIBRARY_PAGE_SIZE = 50;
+const EMPTY_IMAGES: StoredImageSummary[] = [];
+const EMPTY_TEAMS: BowlingTeamSummary[] = [];
 
 export function StoredImagesLibrary({
   initialImageId,
@@ -35,107 +37,49 @@ export function StoredImagesLibrary({
   initialPage = 1,
   showScoreEstimateStatus = false
 }: StoredImagesLibraryProps) {
-  const [images, setImages] = useState<StoredImageSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [actionError, setError] = useState<string | null>(null);
   const [generatingImageId, setGeneratingImageId] = useState<string | null>(null);
   const [clearingImageId, setClearingImageId] = useState<string | null>(null);
   const [deletingImageId, setDeletingImageId] = useState<string | null>(null);
-  const [currentPage, setCurrentPage] = useState(() =>
-    Number.isFinite(initialPage) && initialPage > 0 ? Math.floor(initialPage) : 1
-  );
-  const [totalImages, setTotalImages] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [canEdit, setCanEdit] = useState(true);
-  const [activeImageIndexOnPage, setActiveImageIndexOnPage] = useState(0);
-  const [teams, setTeams] = useState<BowlingTeamSummary[]>([]);
-  const imageMutationVersionRef = useRef(0);
-  const pendingPageTargetRef = useRef<'start' | 'end' | null>(null);
-
-  const applyPageData = useCallback((data: StoredImagesPage) => {
-    setImages(data.images);
-    setCurrentPage(data.page);
-    setTotalImages(data.totalImages);
-    setTotalPages(data.totalPages);
-    setCanEdit(data.canEdit);
-    if (pendingPageTargetRef.current === 'end') {
-      setActiveImageIndexOnPage(Math.max(0, data.images.length - 1));
-    } else {
-      setActiveImageIndexOnPage(0);
+  const [selection, setSelection] = useState({ page: initialPage, edge: 'start' });
+  const currentPage = selection.page;
+  const imagesQuery = useQuery({
+    ...storedImagesPageQuery(currentPage),
+    refetchInterval: ({ state }) => {
+      const pending = state.data?.images.filter((image) => image.isProcessingEstimate);
+      return pending?.length ? getEstimatePollDelay(pending.map((image) => image.estimateProgress)) : false;
     }
-    pendingPageTargetRef.current = null;
-  }, []);
-
-  const fetchImages = useCallback(async (page: number) => {
-    const mutationVersionAtStart = imageMutationVersionRef.current;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const parsed = await loadStoredImages(page, LIBRARY_PAGE_SIZE);
-      if (mutationVersionAtStart === imageMutationVersionRef.current) {
-        applyPageData(parsed);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load your uploads');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [applyPageData]);
+  });
+  const teamsQuery = useQuery({ queryKey: bowlingTeamsKey, queryFn: loadBowlingTeams });
+  const page = imagesQuery.data;
+  const teams = teamsQuery.data ?? EMPTY_TEAMS;
+  const waitingForSelectedImage = currentPage === initialPage && imagesQuery.isFetching && !!initialImageId &&
+    !page?.images.some((image) => image.id === initialImageId);
+  const isLoading = imagesQuery.isPending || waitingForSelectedImage;
+  const images = waitingForSelectedImage ? EMPTY_IMAGES : page?.images ?? EMPTY_IMAGES;
+  const canEdit = page?.canEdit ?? false;
+  const totalPages = page?.totalPages ?? 1;
+  const error = actionError ?? imagesQuery.error?.message ?? teamsQuery.error?.message ?? null;
 
   useEffect(() => {
-    void fetchImages(currentPage);
-  }, [currentPage, fetchImages]);
+    setSelection({ page: initialPage, edge: 'start' });
+  }, [initialPage, initialImageId, initialGameIndex]);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    loadBowlingTeams()
-      .then((loadedTeams) => {
-        if (isMounted) {
-          setTeams(loadedTeams);
-        }
-      })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : 'Failed to load teams');
-        }
-      });
-
-    return () => {
-      isMounted = false;
+  const updateCachedImages = useCallback(async (
+    imageId: string,
+    update: (images: StoredImageSummary[]) => StoredImageSummary[]
+  ) => {
+    const matchingPages: QueryFilters = {
+      queryKey: storedImagesKey,
+      predicate: ({ queryKey }) => queryClient.getQueryData<StoredImagesPage>(queryKey)
+        ?.images.some((image) => image.id === imageId) ?? false
     };
-  }, []);
-
-  useEffect(() => {
-    const pending = images.filter((image) => image.isProcessingEstimate);
-    if (pending.length === 0) return;
-    const progress = pending.map((image) => image.estimateProgress);
-
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const refreshPendingEstimates = async () => {
-      const mutationVersion = imageMutationVersionRef.current;
-      try {
-        const latest = await loadStoredImages(currentPage, LIBRARY_PAGE_SIZE);
-        if (!cancelled && mutationVersion === imageMutationVersionRef.current) {
-          const imagesById = new Map(latest.images.map((image) => [image.id, image]));
-          setImages((current) => current.map((image) =>
-            image.isProcessingEstimate ? imagesById.get(image.id) ?? image : image
-          ));
-          return;
-        }
-      } catch (err) {
-        console.warn('Failed to refresh score estimates', err);
-      }
-      if (!cancelled) timer = setTimeout(refreshPendingEstimates, getEstimatePollDelay(progress));
-    };
-
-    timer = setTimeout(refreshPendingEstimates, getEstimatePollDelay(progress));
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [currentPage, images]);
+    await queryClient.cancelQueries(matchingPages);
+    queryClient.setQueriesData<StoredImagesPage>(matchingPages, (current) =>
+      current && { ...current, images: update(current.images) }
+    );
+  }, [queryClient]);
 
   const handleGenerateScores = useCallback(
     async (imageId: string) => {
@@ -152,15 +96,9 @@ export function StoredImagesLibrary({
         }
         const normalized = normalizeStoredImage(data.storedImage as StoredImagePayload);
         if (normalized) {
-          setImages((prev) => {
-            const existingIndex = prev.findIndex((image) => image.id === normalized.id);
-            if (existingIndex === -1) {
-              return [normalized, ...prev];
-            }
-            const clone = [...prev];
-            clone[existingIndex] = normalized;
-            return clone;
-          });
+          await updateCachedImages(imageId, (images) =>
+            images.map((image) => image.id === normalized.id ? normalized : image)
+          );
         }
         setError(null);
       } catch (err) {
@@ -169,7 +107,7 @@ export function StoredImagesLibrary({
         setGeneratingImageId(null);
       }
     },
-    []
+    [updateCachedImages]
   );
 
   const handleClearScores = useCallback(async (imageId: string) => {
@@ -184,8 +122,8 @@ export function StoredImagesLibrary({
           typeof data?.error === 'string' ? data.error : 'Unable to remove score estimate'
         );
       }
-      setImages((prev) =>
-        prev.map((image) => (image.id === imageId ? { ...image, games: [] } : image))
+      await updateCachedImages(imageId, (images) =>
+        images.map((image) => (image.id === imageId ? { ...image, games: [] } : image))
       );
       setError(null);
     } catch (err) {
@@ -193,7 +131,7 @@ export function StoredImagesLibrary({
     } finally {
       setClearingImageId(null);
     }
-  }, []);
+  }, [updateCachedImages]);
 
   const handleDeleteImage = useCallback(async (imageId: string) => {
     setDeletingImageId(imageId);
@@ -205,25 +143,25 @@ export function StoredImagesLibrary({
       if (!response.ok || !data?.success) {
         throw new Error(typeof data?.error === 'string' ? data.error : 'Failed to delete image');
       }
-      setImages((prev) => prev.filter((image) => image.id !== imageId));
+      await updateCachedImages(imageId, (images) => images.filter((image) => image.id !== imageId));
+      void queryClient.invalidateQueries({ queryKey: storedImagesKey });
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete image');
     } finally {
       setDeletingImageId(null);
     }
-  }, []);
+  }, [queryClient, updateCachedImages]);
 
   const handleUpdateImageTeam = useCallback(
     async (imageId: string, assignment: StoredImageTeamUpdate) => {
-      imageMutationVersionRef.current += 1;
       try {
         const updatedImage = await saveStoredImageTeam(imageId, assignment);
-        setImages((prev) =>
-          prev.map((image) => (image.id === imageId ? updatedImage : image))
+        await updateCachedImages(imageId, (images) =>
+          images.map((image) => (image.id === imageId ? updatedImage : image))
         );
         if (updatedImage.team || updatedImage.opponentTeam) {
-          setTeams((prev) => {
+          queryClient.setQueryData<BowlingTeamSummary[]>(bowlingTeamsKey, (prev = []) => {
             const assignedTeams = [updatedImage.team, updatedImage.opponentTeam].filter(
               (team): team is BowlingTeamSummary => Boolean(team)
             );
@@ -243,15 +181,15 @@ export function StoredImagesLibrary({
         throw err;
       }
     },
-    []
+    [queryClient, updateCachedImages]
   );
 
   const handleUpdateGame = useCallback(
     async (imageId: string, gameIndex: number, updatedGame: Game) => {
       try {
         const normalized = await saveStoredGameCorrection(imageId, gameIndex, updatedGame);
-        setImages((prev) =>
-          prev.map((image) => {
+        await updateCachedImages(imageId, (images) =>
+          images.map((image) => {
             if (image.id !== imageId) {
               return image;
             }
@@ -268,7 +206,7 @@ export function StoredImagesLibrary({
         throw err;
       }
     },
-    []
+    [updateCachedImages]
   );
 
   return (
@@ -278,7 +216,9 @@ export function StoredImagesLibrary({
       error={error}
       canEdit={canEdit}
       onRetry={() => {
-        void fetchImages(currentPage);
+        setError(null);
+        void imagesQuery.refetch();
+        if (teamsQuery.isError) void teamsQuery.refetch();
       }}
       onGenerateScores={canEdit ? handleGenerateScores : undefined}
       onClearScores={canEdit ? handleClearScores : undefined}
@@ -291,24 +231,22 @@ export function StoredImagesLibrary({
       onUpdateGame={canEdit ? handleUpdateGame : undefined}
       initialImageId={initialImageId ?? null}
       initialGameIndex={initialGameIndex ?? null}
-      totalImageCount={totalImages}
-      imageIndexOffset={(currentPage - 1) * LIBRARY_PAGE_SIZE}
+      totalImageCount={page?.totalImages ?? 0}
+      imageIndexOffset={(currentPage - 1) * SCORECARD_PAGE_SIZE}
       pageSelectionKey={currentPage}
-      initialActiveIndex={activeImageIndexOnPage}
+      initialActiveIndex={selection.edge === 'end' ? Math.max(0, images.length - 1) : 0}
       showScoreEstimateStatus={showScoreEstimateStatus}
       onRequestPreviousImagePage={
         currentPage > 1 && !isLoading
           ? () => {
-              pendingPageTargetRef.current = 'end';
-              setCurrentPage((page) => Math.max(1, page - 1));
+              setSelection({ page: currentPage - 1, edge: 'end' });
             }
           : undefined
       }
       onRequestNextImagePage={
         currentPage < totalPages && !isLoading
           ? () => {
-              pendingPageTargetRef.current = 'start';
-              setCurrentPage((page) => Math.min(totalPages, page + 1));
+              setSelection({ page: currentPage + 1, edge: 'start' });
             }
           : undefined
       }
