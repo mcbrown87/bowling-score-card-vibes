@@ -956,6 +956,7 @@ export function StoredImagesPanel({
 
   const isGeneratingActiveImage =
     typeof generatingImageId === 'string' && activeImage?.id === generatingImageId;
+  const showTeamDetails = !isGeneratingActiveImage && !isProcessingActiveImage;
   const isClearingActiveImage =
     typeof clearingImageId === 'string' && activeImage?.id === clearingImageId;
   const isDeletingActiveImage =
@@ -1277,139 +1278,6 @@ export function StoredImagesPanel({
                 loading="lazy"
               />
             </div>
-            {isProcessingActiveImage && (
-              <div style={processingBannerStyles}>
-                <EstimateStatus
-                  key={activeImage?.estimateProgress?.startedAt ?? activeImage?.id}
-                  progress={activeImage?.estimateProgress}
-                />
-              </div>
-            )}
-            {estimateErrorMessage && !isProcessingActiveImage && (
-              <div style={estimateErrorStyles}>
-                <strong style={{ display: 'block', marginBottom: '4px' }}>AI estimate failed.</strong>
-                <span>{estimateErrorMessage}</span>
-              </div>
-            )}
-            <div
-              style={{
-                ...imageMetaRowStyles,
-                ...(isCompactLayout
-                  ? {
-                      marginTop: '8px',
-                      gridTemplateColumns: activeImage.isLeagueGame ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto',
-                      gap: '8px',
-                      alignItems: 'center'
-                    }
-                  : activeImage.isLeagueGame
-                    ? {
-                        gridTemplateColumns: 'minmax(220px, 280px) minmax(0, 1fr)',
-                        alignItems: 'start'
-                      }
-                    : {})
-              }}
-            >
-              <div
-                style={{
-                  ...imageFileMetaStyles,
-                  gridColumn: '1 / -1'
-                }}
-              >
-                <div
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    color: '#e2e8f0',
-                    fontWeight: 700
-                  }}
-                  title={activeImage.originalFileName ?? 'Uploaded scorecard'}
-                >
-                  {activeImage.originalFileName ?? 'Uploaded scorecard'}
-                </div>
-                <div>Uploaded {formatDate(activeImage.createdAt)}</div>
-              </div>
-              {canEdit && onUpdateImageTeam && (
-                <div
-                  key={activeImage.id}
-                  style={{
-                    display: 'grid',
-                    gridColumn: '1 / -1',
-                    gridTemplateColumns:
-                      isCompactLayout
-                        ? 'minmax(0, 1fr)'
-                        : 'minmax(220px, 260px) repeat(2, minmax(0, 1fr))',
-                    gap: '8px',
-                    alignItems: 'end',
-                    alignContent: 'start'
-                  }}
-                >
-                  <LeagueGameSwitch
-                    fullWidth
-                    checked={activeImage.isLeagueGame}
-                    disabled={isSavingTeam || isDeletingActiveImage}
-                    onChange={(isLeagueGame) => {
-                      void handleUpdateTeam({ isLeagueGame });
-                    }}
-                  />
-                  <TeamCombobox
-                    teams={teams}
-                    value={activeImage.team}
-                    disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
-                    error={teamError}
-                    compact={isCompactLayout}
-                    label={activeImage.isLeagueGame ? 'Team 1' : 'Team'}
-                    inputId="image-primary-team-combobox"
-                    onSelectTeam={(teamId) => {
-                      void handleUpdateTeam({ teamId });
-                    }}
-                    onCreateTeam={(teamName) => {
-                      void handleUpdateTeam({ teamName });
-                    }}
-                    onClearTeam={() => {
-                      void handleUpdateTeam({ teamId: null });
-                    }}
-                  />
-                  {activeImage.isLeagueGame && (
-                    <TeamCombobox
-                      teams={teams.filter((team) => team.id !== activeImage.team?.id)}
-                      value={activeImage.opponentTeam}
-                      disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
-                      error={teamError}
-                      compact={isCompactLayout}
-                      label="Team 2"
-                      inputId="image-opponent-team-combobox"
-                      onSelectTeam={(opponentTeamId) => {
-                        void handleUpdateTeam({ opponentTeamId });
-                      }}
-                      onCreateTeam={(opponentTeamName) => {
-                        void handleUpdateTeam({ opponentTeamName });
-                      }}
-                      onClearTeam={() => {
-                        void handleUpdateTeam({ opponentTeamId: null });
-                      }}
-                    />
-                  )}
-                  {(!canAssignTeams || (activeImage.isLeagueGame && (!activeImage.team || !activeImage.opponentTeam))) && (
-                    <div
-                      style={{
-                        ...teamErrorStyles,
-                        gridColumn: isCompactLayout ? '1 / -1' : '2 / -1'
-                      }}
-                    >
-                      {canAssignTeams
-                        ? 'Select two teams to complete this league game.'
-                        : 'Team selection becomes available after the score estimate returns.'}
-                    </div>
-                  )}
-                </div>
-              )}
-              {activeImage.isLeagueGame && (
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <LeaguePoints image={activeImage} inline />
-                </div>
-              )}
-            </div>
             {totalImagesForDisplay > 1 && (
               <div style={isCompactLayout ? compactCarouselControlsStyles : carouselControlsStyles}>
                 <button
@@ -1453,13 +1321,31 @@ export function StoredImagesPanel({
                 </button>
               </div>
             )}
+            {isProcessingActiveImage && (
+              <div style={processingBannerStyles}>
+                <EstimateStatus
+                  key={activeImage?.estimateProgress?.startedAt ?? activeImage?.id}
+                  progress={activeImage?.estimateProgress}
+                />
+              </div>
+            )}
+            {estimateErrorMessage && !isProcessingActiveImage && (
+              <div style={estimateErrorStyles}>
+                <strong style={{ display: 'block', marginBottom: '4px' }}>AI estimate failed.</strong>
+                <span>{estimateErrorMessage}</span>
+              </div>
+            )}
             {hasScoreEstimates && activeGame ? (
-              <div
+              <details
+                key={activeImage.id}
                 style={{
                   ...scorecardSectionStyles,
                   ...(hasCorrections ? correctionHighlightStyles : {})
                 }}
               >
+                <summary style={{ cursor: 'pointer', fontWeight: 600, padding: '4px 0' }}>
+                  {canEditScores ? 'Review or correct scores' : 'Review scores'}
+                </summary>
                 <div style={scorecardWrapperStyles}>
                   <div
                     style={scorecardInnerStyles}
@@ -1564,19 +1450,7 @@ export function StoredImagesPanel({
                       : 'Long press any frame to remove this estimate (confirmation required)'}
                   </div>
                 )}
-                {correctionError && (
-                  <div style={{ ...errorBoxStyles, marginTop: '12px' }}>
-                    <span>{correctionError}</span>
-                    <button
-                      type="button"
-                      style={{ ...buttonStyles, padding: '6px 10px' }}
-                      onClick={() => setCorrectionError(null)}
-                    >
-                      Dismiss
-                    </button>
-                  </div>
-                )}
-              </div>
+              </details>
             ) : (
               <div style={noScoresStyles}>
                 {!isProcessingActiveImage && (
@@ -1616,6 +1490,137 @@ export function StoredImagesPanel({
                 )}
               </div>
             )}
+            {correctionError && (
+              <div style={{ ...errorBoxStyles, marginTop: '12px' }}>
+                <span>{correctionError}</span>
+                <button
+                  type="button"
+                  style={{ ...buttonStyles, padding: '6px 10px' }}
+                  onClick={() => setCorrectionError(null)}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+            <div
+              style={{
+                ...imageMetaRowStyles,
+                ...(isCompactLayout
+                  ? {
+                      marginTop: '8px',
+                      gridTemplateColumns: activeImage.isLeagueGame ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) auto',
+                      gap: '8px',
+                      alignItems: 'center'
+                    }
+                  : activeImage.isLeagueGame
+                    ? {
+                        gridTemplateColumns: 'minmax(220px, 280px) minmax(0, 1fr)',
+                        alignItems: 'start'
+                      }
+                    : {})
+              }}
+            >
+              <div
+                style={{
+                  ...imageFileMetaStyles,
+                  gridColumn: '1 / -1'
+                }}
+              >
+                <div
+                  style={{
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    color: '#e2e8f0',
+                    fontWeight: 700
+                  }}
+                  title={activeImage.originalFileName ?? 'Uploaded scorecard'}
+                >
+                  {activeImage.originalFileName ?? 'Uploaded scorecard'}
+                </div>
+                <div>Uploaded {formatDate(activeImage.createdAt)}</div>
+              </div>
+              {showTeamDetails && canEdit && onUpdateImageTeam && (
+                <div
+                  key={activeImage.id}
+                  style={{
+                    display: 'grid',
+                    gridColumn: '1 / -1',
+                    gridTemplateColumns:
+                      isCompactLayout
+                        ? 'minmax(0, 1fr)'
+                        : 'minmax(220px, 260px) repeat(2, minmax(0, 1fr))',
+                    gap: '8px',
+                    alignItems: 'end',
+                    alignContent: 'start'
+                  }}
+                >
+                  <LeagueGameSwitch
+                    fullWidth
+                    checked={activeImage.isLeagueGame}
+                    disabled={isSavingTeam || isDeletingActiveImage}
+                    onChange={(isLeagueGame) => {
+                      void handleUpdateTeam({ isLeagueGame });
+                    }}
+                  />
+                  <TeamCombobox
+                    teams={teams}
+                    value={activeImage.team}
+                    disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
+                    error={teamError}
+                    compact={isCompactLayout}
+                    label={activeImage.isLeagueGame ? 'Team 1' : 'Team'}
+                    inputId="image-primary-team-combobox"
+                    onSelectTeam={(teamId) => {
+                      void handleUpdateTeam({ teamId });
+                    }}
+                    onCreateTeam={(teamName) => {
+                      void handleUpdateTeam({ teamName });
+                    }}
+                    onClearTeam={() => {
+                      void handleUpdateTeam({ teamId: null });
+                    }}
+                  />
+                  {activeImage.isLeagueGame && (
+                    <TeamCombobox
+                      teams={teams.filter((team) => team.id !== activeImage.team?.id)}
+                      value={activeImage.opponentTeam}
+                      disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
+                      error={teamError}
+                      compact={isCompactLayout}
+                      label="Team 2"
+                      inputId="image-opponent-team-combobox"
+                      onSelectTeam={(opponentTeamId) => {
+                        void handleUpdateTeam({ opponentTeamId });
+                      }}
+                      onCreateTeam={(opponentTeamName) => {
+                        void handleUpdateTeam({ opponentTeamName });
+                      }}
+                      onClearTeam={() => {
+                        void handleUpdateTeam({ opponentTeamId: null });
+                      }}
+                    />
+                  )}
+                  {(!canAssignTeams || (activeImage.isLeagueGame && (!activeImage.team || !activeImage.opponentTeam))) && (
+                    <div
+                      style={{
+                        ...teamErrorStyles,
+                        gridColumn: isCompactLayout ? '1 / -1' : '2 / -1'
+                      }}
+                    >
+                      {canAssignTeams
+                        ? 'Select two teams to complete this league game.'
+                        : 'Team selection becomes available after the score estimate returns.'}
+                    </div>
+                  )}
+                </div>
+              )}
+              {showTeamDetails && activeImage.isLeagueGame && (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <LeaguePoints image={activeImage} inline />
+                </div>
+              )}
+            </div>
           </>
         )}
       </div>

@@ -117,22 +117,6 @@ const imageStyles: CSSProperties = {
   display: 'block'
 };
 
-const contentLayoutStyles: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '24px',
-  justifyContent: 'center',
-  alignItems: 'flex-start',
-  width: '100%',
-  marginTop: '24px'
-};
-
-const scorecardContainerStyles: CSSProperties = {
-  flex: '1 1 480px',
-  minWidth: '320px',
-  maxWidth: '640px'
-};
-
 const previewPlaceholderStyles: CSSProperties = {
   width: '100%',
   height: '100%',
@@ -353,31 +337,6 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
   const displayedGame = activeGame;
   const isDesktopInlineEditing = Boolean(displayedGame) && isDesktopKeyboardMode;
 
-  const hasMultipleGames = games.length > 1;
-
-  const responsiveLayoutStyles = useMemo<CSSProperties>(
-    () => ({
-      ...contentLayoutStyles,
-      flexDirection: isMobile ? ('column' as const) : ('row' as const),
-      gap: isMobile ? '16px' : contentLayoutStyles.gap
-    }),
-    [isMobile]
-  );
-
-  const responsiveScorecardStyles = useMemo(
-    () => ({
-      ...scorecardContainerStyles,
-      flex: isMobile ? '1 1 100%' : scorecardContainerStyles.flex,
-      minWidth: isMobile ? '100%' : scorecardContainerStyles.minWidth,
-      maxWidth: isMobile ? '100%' : scorecardContainerStyles.maxWidth,
-      maxHeight: isMobile ? '52vh' : undefined,
-      overflowY: isMobile ? ('auto' as const) : ('visible' as const),
-      overflowX: isMobile ? ('auto' as const) : ('visible' as const),
-      WebkitOverflowScrolling: isMobile ? ('touch' as const) : undefined
-    }),
-    [isMobile]
-  );
-
   const responsiveImageWrapperStyles = useMemo(
     () => ({
       ...imageWrapperStyles,
@@ -595,22 +554,6 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
       >
         Next
       </button>
-      <button
-        type="button"
-        onClick={handleAddPlayerScore}
-        disabled={controlsLocked}
-        style={{
-          padding: '8px 12px',
-          borderRadius: '6px',
-          border: '1px solid #475569',
-          backgroundColor: controlsLocked ? '#334155' : '#0f172a',
-          color: controlsLocked ? '#94a3b8' : '#e2e8f0',
-          cursor: controlsLocked ? 'not-allowed' : 'pointer',
-          fontWeight: 600
-        }}
-      >
-        Add player score
-      </button>
     </div>
   );
 
@@ -690,18 +633,22 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
 
       {(displayedGame || uploadedImage || previewPlaceholder) && (
         <div style={uploadContainerStyles}>
-          <div style={responsiveLayoutStyles}>
-            <div style={responsiveImageWrapperStyles}>
-              {uploadedImage ? (
-                <img src={uploadedImage} alt="Uploaded scorecard" style={responsiveImageStyles} />
-              ) : (
-                <div style={previewPlaceholderStyles}>
-                  {previewPlaceholder ?? 'Upload an image to see a preview once processing finishes.'}
-                </div>
-              )}
-            </div>
-            {displayedGame && (
-              <div style={responsiveScorecardStyles}>
+          <div style={responsiveImageWrapperStyles}>
+            {uploadedImage ? (
+              <img src={uploadedImage} alt="Uploaded scorecard" style={responsiveImageStyles} />
+            ) : (
+              <div style={previewPlaceholderStyles}>
+                {previewPlaceholder ?? 'Upload an image to see a preview once processing finishes.'}
+              </div>
+            )}
+          </div>
+          {displayedGame && paginationControls}
+          {displayedGame && (
+            <details style={{ width: '100%', maxWidth: '640px', margin: '16px auto 0' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600, padding: '8px 0' }}>
+                {canEditTenant ? 'Review or correct scores' : 'Review scores'}
+              </summary>
+              <div style={{ overflowX: 'auto' }}>
                 <Scorecard
                   game={desktopCorrection.displayGame ?? displayedGame}
                   onFrameSelect={handleFrameSelect}
@@ -717,9 +664,24 @@ function BowlingApp({ initialCanEditTenant = true }: BowlingAppProps) {
                   onKeyboardKeyDown={desktopCorrection.handleScorecardKeyDown}
                 />
               </div>
-            )}
-          </div>
-          {displayedGame && paginationControls}
+              <button
+                type="button"
+                onClick={handleAddPlayerScore}
+                disabled={controlsLocked}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '6px',
+                  border: '1px solid #475569',
+                  backgroundColor: controlsLocked ? '#334155' : '#0f172a',
+                  color: controlsLocked ? '#94a3b8' : '#e2e8f0',
+                  cursor: controlsLocked ? 'not-allowed' : 'pointer',
+                  fontWeight: 600
+                }}
+              >
+                Add player score
+              </button>
+            </details>
+          )}
         </div>
       )}
 

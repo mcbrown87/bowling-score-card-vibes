@@ -117,6 +117,7 @@ describe('StoredImagesLibrary', () => {
     render(<StoredImagesLibrary />);
 
     await waitFor(() => expect(mockedLoadStoredImages).toHaveBeenCalled());
+    fireEvent.click(await screen.findByText('Review or correct scores'));
     expect(await screen.findByRole('button', { name: 'Edit frame 1' })).toBeVisible();
     expect(screen.queryByText('Corrections saved for this game')).not.toBeInTheDocument();
     expect(screen.getByText('Image 1 of 75')).toBeVisible();
@@ -187,7 +188,8 @@ describe('StoredImagesLibrary', () => {
 
     render(<StoredImagesLibrary />);
 
-    await screen.findByText('Game 1 of 2');
+    fireEvent.click(await screen.findByText('Review or correct scores'));
+    expect(screen.getByText('Game 1 of 2')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add player score' }));
 

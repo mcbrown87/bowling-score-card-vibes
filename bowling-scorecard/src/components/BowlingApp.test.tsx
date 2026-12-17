@@ -175,6 +175,7 @@ test('keeps the modal correction flow on mobile', async () => {
 
   await waitFor(() => expect(mockedExtractScores).toHaveBeenCalled());
 
+  fireEvent.click(await screen.findByText('Review or correct scores'));
   fireEvent.click(screen.getByRole('button', { name: 'Edit frame 1' }));
 
   expect(await screen.findByRole('dialog', { name: 'Correct Frame 1' })).toBeVisible();
@@ -189,6 +190,7 @@ test('uses desktop keyboard entry without opening the modal', async () => {
 
   await waitFor(() => expect(mockedExtractScores).toHaveBeenCalled());
 
+  fireEvent.click(await screen.findByText('Review or correct scores'));
   fireEvent.click(screen.getByRole('button', { name: 'Edit frame 1' }));
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Edit frame 1' })).toHaveAttribute(
@@ -217,6 +219,7 @@ test('adds a blank player score and opens player rename', async () => {
 
   await waitFor(() => expect(mockedExtractScores).toHaveBeenCalled());
 
+  fireEvent.click(await screen.findByText('Review or correct scores'));
   fireEvent.click(screen.getByRole('button', { name: 'Add player score' }));
 
   expect(await screen.findByRole('dialog', { name: 'Edit player name' })).toBeVisible();

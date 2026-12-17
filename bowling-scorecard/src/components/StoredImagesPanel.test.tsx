@@ -139,6 +139,8 @@ describe('StoredImagesPanel', () => {
       />
     );
 
+    expect(screen.getByText('Corrections saved for this game')).not.toBeVisible();
+    fireEvent.click(screen.getByText('Review or correct scores'));
     expect(screen.getByText('Corrections saved for this game')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit frame 1' })).toBeVisible();
   });
@@ -170,6 +172,7 @@ describe('StoredImagesPanel', () => {
       />
     );
 
+    fireEvent.click(screen.getByText('Review or correct scores'));
     fireEvent.click(screen.getByRole('button', { name: 'Edit frame 1' }));
 
     expect(screen.getByRole('button', { name: 'Edit frame 1' })).toHaveAttribute(
@@ -218,6 +221,7 @@ describe('StoredImagesPanel', () => {
 
     render(<Harness />);
 
+    fireEvent.click(screen.getByText('Review or correct scores'));
     fireEvent.click(screen.getByRole('button', { name: 'Add player score' }));
 
     await waitFor(() => expect(onUpdateGame).toHaveBeenCalled());

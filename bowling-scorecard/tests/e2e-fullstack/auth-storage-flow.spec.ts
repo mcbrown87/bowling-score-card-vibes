@@ -73,6 +73,7 @@ test('authenticated upload persists through PostgreSQL, Redis, and RustFS with t
 
     await page.goto('/library');
     await expect(page.getByAltText('Uploaded scorecard blah.jpg')).toBeVisible();
+    await page.getByText('Review or correct scores', { exact: true }).click();
     await expect(page.getByTestId('scorecard-root')).toBeVisible();
 
     await page.getByRole('button', { name: 'Sign Out' }).click();

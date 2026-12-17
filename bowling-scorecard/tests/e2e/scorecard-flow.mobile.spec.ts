@@ -78,6 +78,7 @@ test('uploading an image keeps the existing modal correction flow', async ({ pag
   await page.getByLabel('Upload scorecard').setInputFiles(uploadFixturePath);
 
   await expect(page.getByRole('button', { name: 'Player Two', exact: true })).toBeVisible();
+  await page.getByText('Review or correct scores', { exact: true }).click();
   await expect(page.getByTestId('frame-score-1')).toHaveText('2');
   await expect(page.getByTestId('frame-score-10')).toHaveText('20');
 

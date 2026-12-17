@@ -81,6 +81,7 @@ test('library can add a missing player score and persist it after refresh', asyn
   });
 
   await page.goto('/library?e2e=1');
+  await page.getByText('Review or correct scores', { exact: true }).click();
 
   await expect(page.getByRole('button', { name: 'Edit player name' })).toContainText(
     'Existing Player'
@@ -115,6 +116,7 @@ test('library can add a missing player score and persist it after refresh', asyn
   await expect(page.getByTestId('frame-score-1')).toHaveText('9');
 
   await page.reload();
+  await page.getByText('Review or correct scores', { exact: true }).click();
 
   await expect(page.getByText('Game 1 of 2')).toBeVisible();
   await page.getByRole('button', { name: 'Show next game' }).click();
