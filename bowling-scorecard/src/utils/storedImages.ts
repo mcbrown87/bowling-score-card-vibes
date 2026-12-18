@@ -182,6 +182,18 @@ export async function loadBowlingTeams(): Promise<BowlingTeamSummary[]> {
     : [];
 }
 
+export async function renameBowlingTeam(teamId: string, name: string): Promise<void> {
+  const response = await fetch(`/api/bowling-teams/${encodeURIComponent(teamId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(typeof data?.error === 'string' ? data.error : 'Failed to rename team');
+  }
+}
+
 export async function loadTeamRosterStatus(teamId: string): Promise<Record<string, boolean>> {
   const response = await fetch(`/api/bowling-teams/${teamId}/roster-status`);
   const data = await response.json();

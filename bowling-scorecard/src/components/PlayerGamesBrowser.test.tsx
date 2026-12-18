@@ -5,6 +5,7 @@ import { PlayerGamesBrowser } from './PlayerGamesBrowser';
 import {
   loadStoredImages,
   loadTeamRosterStatus,
+  renameBowlingTeam,
   saveTeamRosterPlayerStatus
 } from '@/utils/storedImages';
 
@@ -21,6 +22,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/utils/storedImages', () => ({
   loadStoredImages: jest.fn(),
   loadTeamRosterStatus: jest.fn(),
+  renameBowlingTeam: jest.fn(),
   saveTeamRosterPlayerStatus: jest.fn()
 }));
 
@@ -287,6 +289,33 @@ describe('PlayerGamesBrowser', () => {
     expect(screen.queryByRole('button', { name: /Unassigned/i })).not.toBeInTheDocument();
     expect(await screen.findByText(/Viewing Wednesday League — score 326/)).toBeVisible();
     expect(screen.queryByText('Frame heatmap')).not.toBeInTheDocument();
+  });
+
+  it('renames the selected team and refreshes its scorecard history', async () => {
+    const page = buildTeamHistoryPage();
+    const team = page.images.find((image) => image.team?.name === 'Wednesday League')?.team;
+    if (!team) throw new Error('Missing Wednesday League fixture');
+    mockedLoadStoredImages.mockResolvedValue(page);
+    jest.mocked(renameBowlingTeam).mockImplementationOnce(async (_id, name) => {
+      mockedLoadStoredImages.mockResolvedValue({
+        ...page,
+        images: page.images.map((image) => image.team?.id === team.id
+          ? { ...image, team: { ...team, name } }
+          : image)
+      });
+    });
+
+    render(<PlayerGamesBrowser mode="teams" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename team' }));
+    const input = screen.getByRole('textbox', { name: 'Team name' });
+    expect(input).toHaveValue('Wednesday League');
+    fireEvent.change(input, { target: { value: '  Wednesday   Rollers  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+
+    expect(await screen.findByText(/Viewing Wednesday Rollers — score 326/)).toBeVisible();
+    expect(renameBowlingTeam).toHaveBeenCalledWith(team.id, 'Wednesday Rollers');
+    await waitFor(() => expect(input).not.toBeInTheDocument());
   });
 
   it('splits a league scorecard between its two teams', async () => {

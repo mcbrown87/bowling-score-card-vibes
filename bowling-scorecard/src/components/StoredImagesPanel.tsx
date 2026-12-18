@@ -93,7 +93,7 @@ const metaHintStyles: CSSProperties = {
   textAlign: 'center' as const
 };
 
-const imageMetaRowStyles: CSSProperties = {
+const imageTeamDetailsStyles: CSSProperties = {
   maxWidth: '720px',
   marginTop: '12px',
   marginInline: 'auto',
@@ -105,7 +105,8 @@ const imageMetaRowStyles: CSSProperties = {
 
 const imageFileMetaStyles: CSSProperties = {
   ...metaStyles,
-  minWidth: 0
+  maxWidth: '720px',
+  margin: '0 auto 8px'
 };
 
 const leaguePointsStyles: CSSProperties = {
@@ -133,41 +134,169 @@ const leaguePointLabel = (kind: 'PLAYER' | 'TEAM_TOTAL', rank: number | null) =>
   return ['High game', '2nd game', '3rd game', '4th game'][(rank ?? 1) - 1] ?? 'Game';
 };
 
-function LeaguePoints({ image, inline = false }: { image: StoredImageSummary; inline?: boolean }) {
+type LeaguePointsProps = {
+  image: StoredImageSummary;
+  teams: BowlingTeamSummary[];
+  canEdit: boolean;
+  disabled: boolean;
+  error: string | null;
+  onUpdate: (assignment: StoredImageTeamUpdate) => Promise<boolean>;
+};
+
+function LeaguePoints({ image, teams, canEdit, disabled, error, onUpdate }: LeaguePointsProps) {
+  const [editingSide, setEditingSide] = useState<number | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const breakdown = image.leagueResult;
-  if (!breakdown || !image.team || !image.opponentTeam) return null;
+  const sides = [
+    { team: image.team, points: breakdown?.teamPoints },
+    { team: image.opponentTeam, points: breakdown?.opponentPoints }
+  ];
+
+  const cancelPress = useCallback(() => {
+    if (press.current) {
+      clearTimeout(press.current.timer);
+      press.current = null;
+    }
+  }, []);
+  useEffect(() => cancelPress, [cancelPress, disabled]);
+
+  useEffect(() => {
+    if (editingSide === null || disabled) return;
+
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !editorRef.current?.contains(event.target)) {
+        setEditingSide(null);
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    return () => document.removeEventListener('pointerdown', dismissOutside);
+  }, [disabled, editingSide]);
+
+  const closeEditor = (inputId: string) => {
+    setEditingSide(null);
+    requestAnimationFrame(() => document.getElementById(`${inputId}-trigger`)?.focus());
+  };
+
+  const saveTeam = async (inputId: string, assignment: StoredImageTeamUpdate) => {
+    if (await onUpdate(assignment)) closeEditor(inputId);
+  };
 
   return (
-    <section
-      style={{
-        ...leaguePointsStyles,
-        ...(inline ? { maxWidth: 'none', width: '100%', margin: 0, alignSelf: 'stretch' } : {})
-      }}
-      aria-label="League score breakdown"
-    >
-      <div style={{ ...leaguePointsGridStyles, paddingBottom: '9px', borderBottom: '1px solid #334155' }}>
-        <strong><small style={{ color: '#94a3b8' }}>TEAM 1</small><br />{image.team.name}<br /><span style={{ color: '#93c5fd' }}>{breakdown.teamPoints} pts</span></strong>
-        <strong><small style={{ color: '#94a3b8' }}>TEAM 2</small><br />{image.opponentTeam.name}<br /><span style={{ color: '#93c5fd' }}>{breakdown.opponentPoints} pts</span></strong>
-      </div>
-      <div role="table" aria-label={`${image.team.name} versus ${image.opponentTeam.name} point breakdown`}>
-        {breakdown.points.map((point) => {
-          const label = leaguePointLabel(point.kind, point.rank);
+    <section style={{ ...leaguePointsStyles, margin: 0 }} aria-label="League score breakdown">
+      <div style={{ ...leaguePointsGridStyles, alignItems: 'start', paddingBottom: '9px', borderBottom: '1px solid #334155' }}>
+        {sides.map(({ team, points }, side) => {
+          const label = `Team ${side + 1}`;
+          const name = team?.name ?? 'Assign team';
+          const inputId = `league-team-${side + 1}`;
           return (
-          <div role="row" key={point.pointIndex} style={{ ...leaguePointsGridStyles, paddingTop: '8px', fontSize: '13px' }}>
-            <span role="cell" aria-label={`Team 1 ${label}`} style={point.teamPoints > point.opponentPoints ? leaguePointsWinnerStyles : undefined}>
-              {point.kind === 'TEAM_TOTAL' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
-              {point.teamPlayer && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.teamPlayer.name} · </small>}
-              {point.teamScore} <small>({point.teamPoints})</small>
-            </span>
-            <span role="cell" aria-label={`Team 2 ${label}`} style={point.opponentPoints > point.teamPoints ? leaguePointsWinnerStyles : undefined}>
-              {point.kind === 'TEAM_TOTAL' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
-              {point.opponentPlayer && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.opponentPlayer.name} · </small>}
-              {point.opponentScore} <small>({point.opponentPoints})</small>
-            </span>
-          </div>
+            <div
+              key={label}
+              ref={editingSide === side ? editorRef : undefined}
+              style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && editingSide === side && !disabled) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeEditor(inputId);
+                }
+              }}
+            >
+              <strong><small style={{ color: '#94a3b8' }}>{label.toUpperCase()}</small></strong>
+              <br />
+              {canEdit ? (
+                <button
+                  id={`${inputId}-trigger`}
+                  type="button"
+                  disabled={disabled}
+                  aria-label={`Edit ${label}: ${team?.name ?? 'Unassigned'}`}
+                  aria-expanded={editingSide === side}
+                  title={team ? 'Double-click or press and hold to edit' : undefined}
+                  style={{
+                    background: 'none', border: 0, padding: '4px 0', font: 'inherit',
+                    color: '#bfdbfe', fontWeight: 700, cursor: disabled ? 'default' : 'pointer',
+                    textDecoration: 'underline', userSelect: 'none', maxWidth: '100%'
+                  }}
+                  onClick={(event) => {
+                    if (!team || event.detail === 0) setEditingSide(side);
+                  }}
+                  onDoubleClick={() => setEditingSide(side)}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || !event.isPrimary) return;
+                    cancelPress();
+                    press.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                      timer: setTimeout(() => {
+                        press.current = null;
+                        setEditingSide(side);
+                      }, 500)
+                    };
+                  }}
+                  onPointerMove={(event) => {
+                    if (press.current &&
+                      Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10) {
+                      cancelPress();
+                    }
+                  }}
+                  onPointerUp={cancelPress}
+                  onPointerLeave={cancelPress}
+                  onPointerCancel={cancelPress}
+                  onContextMenu={(event) => event.preventDefault()}
+                >
+                  {name}
+                </button>
+              ) : <strong>{team?.name ?? 'Unassigned'}</strong>}
+              {points !== undefined && <><br /><strong style={{ color: '#93c5fd' }}>{points} pts</strong></>}
+              {canEdit && editingSide === side && (
+                <div style={{ marginTop: '8px', textAlign: 'left' }}>
+                  <TeamCombobox
+                    autoFocus
+                    compact
+                    teams={teams.filter((candidate) => candidate.id !== sides[1 - side].team?.id)}
+                    value={team}
+                    disabled={disabled}
+                    error={error}
+                    label={label}
+                    inputId={inputId}
+                    onSelectTeam={(id) => void saveTeam(inputId, side === 0 ? { teamId: id } : { opponentTeamId: id })}
+                    onCreateTeam={(name) => void saveTeam(inputId, side === 0 ? { teamName: name } : { opponentTeamName: name })}
+                    onClearTeam={() => void saveTeam(inputId, side === 0 ? { teamId: null } : { opponentTeamId: null })}
+                  />
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
+      {canEdit && !disabled && editingSide === null && (image.team || image.opponentTeam) && (
+        <p style={{ ...metaStyles, margin: '8px 0 0' }}>Double-click or press and hold a team name to edit.</p>
+      )}
+      {canEdit && error && editingSide === null && <div style={teamErrorStyles}>{error}</div>}
+      {!breakdown && canEdit && disabled && image.games.length === 0 && (
+        <p style={{ ...metaStyles, margin: '8px 0 0' }}>Team selection becomes available after the score estimate returns.</p>
+      )}
+      {breakdown && image.team && image.opponentTeam && (
+        <div role="table" aria-label={`${image.team.name} versus ${image.opponentTeam.name} point breakdown`}>
+          {breakdown.points.map((point) => {
+            const label = leaguePointLabel(point.kind, point.rank);
+            return (
+            <div role="row" key={point.pointIndex} style={{ ...leaguePointsGridStyles, paddingTop: '8px', fontSize: '13px' }}>
+              <span role="cell" aria-label={`Team 1 ${label}`} style={point.teamPoints > point.opponentPoints ? leaguePointsWinnerStyles : undefined}>
+                {point.kind === 'TEAM_TOTAL' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
+                {point.teamPlayer && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.teamPlayer.name} · </small>}
+                {point.teamScore} <small>({point.teamPoints})</small>
+              </span>
+              <span role="cell" aria-label={`Team 2 ${label}`} style={point.opponentPoints > point.teamPoints ? leaguePointsWinnerStyles : undefined}>
+                {point.kind === 'TEAM_TOTAL' && <small style={{ color: '#94a3b8', fontWeight: 600 }}>Team total · </small>}
+                {point.opponentPlayer && <small style={{ color: '#94a3b8', fontWeight: 600 }}>{point.opponentPlayer.name} · </small>}
+                {point.opponentScore} <small>({point.opponentPoints})</small>
+              </span>
+            </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -575,6 +704,7 @@ type TeamComboboxProps = {
   disabled: boolean;
   error: string | null;
   compact?: boolean;
+  autoFocus?: boolean;
   label?: string;
   inputId?: string;
   onSelectTeam: (teamId: string) => void;
@@ -588,6 +718,7 @@ function TeamCombobox({
   disabled,
   error,
   compact = false,
+  autoFocus = false,
   label = 'Team',
   inputId = 'image-team-combobox',
   onSelectTeam,
@@ -642,6 +773,7 @@ function TeamCombobox({
       <div style={teamInputRowStyles}>
         <input
           id={inputId}
+          autoFocus={autoFocus}
           type="text"
           role="combobox"
           aria-expanded={isOpen && !disabled}
@@ -834,6 +966,7 @@ export function StoredImagesPanel({
   const activeImageFileSize = activeImage ? formatFileSize(activeImage.sizeBytes) : null;
   const gamesForImage = activeImage?.games ?? [];
   const hasScoreEstimates = gamesForImage.length > 0;
+  const showLeagueGameSwitch = gamesForImage.length === 8;
   const boundedGameIndex = hasScoreEstimates
     ? Math.min(activeGameIndex, gamesForImage.length - 1)
     : 0;
@@ -938,15 +1071,17 @@ export function StoredImagesPanel({
   const handleUpdateTeam = useCallback(
     async (assignment: StoredImageTeamUpdate) => {
       if (!activeImage || !onUpdateImageTeam || isSavingTeam) {
-        return;
+        return false;
       }
 
       setTeamError(null);
       try {
         setIsSavingTeam(true);
         await onUpdateImageTeam(activeImage.id, assignment);
+        return true;
       } catch (error) {
         setTeamError(error instanceof Error ? error.message : 'Failed to save team');
+        return false;
       } finally {
         setIsSavingTeam(false);
       }
@@ -1240,6 +1375,7 @@ export function StoredImagesPanel({
 
         {hasImages && activeImage && (
           <>
+            <div style={imageFileMetaStyles}>Uploaded {formatDate(activeImage.createdAt)}</div>
             <div
               style={{
                 ...thumbWrapperStyles,
@@ -1504,7 +1640,7 @@ export function StoredImagesPanel({
             )}
             <div
               style={{
-                ...imageMetaRowStyles,
+                ...imageTeamDetailsStyles,
                 ...(isCompactLayout
                   ? {
                       marginTop: '8px',
@@ -1520,104 +1656,62 @@ export function StoredImagesPanel({
                     : {})
               }}
             >
-              <div
-                style={{
-                  ...imageFileMetaStyles,
-                  gridColumn: '1 / -1'
-                }}
-              >
-                <div
-                  style={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    color: '#e2e8f0',
-                    fontWeight: 700
-                  }}
-                  title={activeImage.originalFileName ?? 'Uploaded scorecard'}
-                >
-                  {activeImage.originalFileName ?? 'Uploaded scorecard'}
-                </div>
-                <div>Uploaded {formatDate(activeImage.createdAt)}</div>
-              </div>
-              {showTeamDetails && canEdit && onUpdateImageTeam && (
+              {showTeamDetails && canEdit && onUpdateImageTeam && (showLeagueGameSwitch || !activeImage.isLeagueGame) && (
                 <div
                   key={activeImage.id}
                   style={{
                     display: 'grid',
                     gridColumn: '1 / -1',
                     gridTemplateColumns:
-                      isCompactLayout
+                      isCompactLayout || activeImage.isLeagueGame || !showLeagueGameSwitch
                         ? 'minmax(0, 1fr)'
-                        : 'minmax(220px, 260px) repeat(2, minmax(0, 1fr))',
+                        : 'minmax(220px, 260px) minmax(0, 1fr)',
                     gap: '8px',
                     alignItems: 'end',
                     alignContent: 'start'
                   }}
                 >
-                  <LeagueGameSwitch
-                    fullWidth
-                    checked={activeImage.isLeagueGame}
-                    disabled={activeImage.isProcessingEstimate || isSavingTeam || isDeletingActiveImage}
-                    onChange={(isLeagueGame) => {
-                      void handleUpdateTeam({ isLeagueGame });
-                    }}
-                  />
-                  <TeamCombobox
-                    teams={teams}
-                    value={activeImage.team}
-                    disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
-                    error={teamError}
-                    compact={isCompactLayout}
-                    label={activeImage.isLeagueGame ? 'Team 1' : 'Team'}
-                    inputId="image-primary-team-combobox"
-                    onSelectTeam={(teamId) => {
-                      void handleUpdateTeam({ teamId });
-                    }}
-                    onCreateTeam={(teamName) => {
-                      void handleUpdateTeam({ teamName });
-                    }}
-                    onClearTeam={() => {
-                      void handleUpdateTeam({ teamId: null });
-                    }}
-                  />
-                  {activeImage.isLeagueGame && (
-                    <TeamCombobox
-                      teams={teams.filter((team) => team.id !== activeImage.team?.id)}
-                      value={activeImage.opponentTeam}
-                      disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
-                      error={teamError}
-                      compact={isCompactLayout}
-                      label="Team 2"
-                      inputId="image-opponent-team-combobox"
-                      onSelectTeam={(opponentTeamId) => {
-                        void handleUpdateTeam({ opponentTeamId });
-                      }}
-                      onCreateTeam={(opponentTeamName) => {
-                        void handleUpdateTeam({ opponentTeamName });
-                      }}
-                      onClearTeam={() => {
-                        void handleUpdateTeam({ opponentTeamId: null });
+                  {showLeagueGameSwitch && (
+                    <LeagueGameSwitch
+                      fullWidth
+                      checked={activeImage.isLeagueGame}
+                      disabled={activeImage.isProcessingEstimate || isSavingTeam || isDeletingActiveImage}
+                      onChange={(isLeagueGame) => {
+                        void handleUpdateTeam({ isLeagueGame });
                       }}
                     />
                   )}
-                  {(!canAssignTeams || (activeImage.isLeagueGame && (!activeImage.team || !activeImage.opponentTeam))) && (
-                    <div
-                      style={{
-                        ...teamErrorStyles,
-                        gridColumn: isCompactLayout ? '1 / -1' : '2 / -1'
-                      }}
-                    >
-                      {canAssignTeams
-                        ? 'Select two teams to complete this league game.'
-                        : 'Team selection becomes available after the score estimate returns.'}
+                  {!activeImage.isLeagueGame && (
+                    <TeamCombobox
+                      teams={teams}
+                      value={activeImage.team}
+                      disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
+                      error={teamError}
+                      compact={isCompactLayout}
+                      inputId="image-primary-team-combobox"
+                      onSelectTeam={(teamId) => void handleUpdateTeam({ teamId })}
+                      onCreateTeam={(teamName) => void handleUpdateTeam({ teamName })}
+                      onClearTeam={() => void handleUpdateTeam({ teamId: null })}
+                    />
+                  )}
+                  {!activeImage.isLeagueGame && !canAssignTeams && (
+                    <div style={{ ...teamErrorStyles, gridColumn: isCompactLayout || !showLeagueGameSwitch ? '1 / -1' : '2 / -1' }}>
+                      Team selection becomes available after the score estimate returns.
                     </div>
                   )}
                 </div>
               )}
-              {showTeamDetails && activeImage.isLeagueGame && (
+              {showTeamDetails && activeImage.isLeagueGame && (canEdit || activeImage.leagueResult) && (
                 <div style={{ gridColumn: '1 / -1' }}>
-                  <LeaguePoints image={activeImage} inline />
+                  <LeaguePoints
+                    key={activeImage.id}
+                    image={activeImage}
+                    teams={teams}
+                    canEdit={canEdit && Boolean(onUpdateImageTeam)}
+                    disabled={!canAssignTeams || isSavingTeam || isDeletingActiveImage}
+                    error={teamError}
+                    onUpdate={handleUpdateTeam}
+                  />
                 </div>
               )}
             </div>

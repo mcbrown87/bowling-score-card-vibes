@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { SCORECARD_PAGE_SIZE, storedImagesKey, storedImagesPageQuery } from '@/utils/scorecardQueries';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { bowlingTeamsKey, SCORECARD_PAGE_SIZE, storedImagesKey, storedImagesPageQuery } from '@/utils/scorecardQueries';
 import { useRouter } from 'next/navigation';
 import type {
   StoredGameSummary,
@@ -16,6 +16,7 @@ import {
 import { aggregateBowlingStats } from '@/utils/playerBowlingStats';
 import {
   loadTeamRosterStatus,
+  renameBowlingTeam,
   saveTeamRosterPlayerStatus
 } from '@/utils/storedImages';
 import { useDesktopKeyboardMode } from '@/utils/useDesktopKeyboardMode';
@@ -985,6 +986,90 @@ const ScoreTimeline = ({
   );
 };
 
+function TeamNameEditor({ team, onEdit }: { team: PlayerGroup; onEdit: () => void }) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<string | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setDraft(null);
+    triggerRef.current?.focus();
+  };
+  const rename = useMutation({
+    mutationFn: (name: string) => renameBowlingTeam(team.playerKey, name),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: storedImagesKey }),
+        queryClient.invalidateQueries({ queryKey: bowlingTeamsKey })
+      ]);
+      close();
+    }
+  });
+
+  const name = draft?.trim().replace(/\s+/gu, ' ');
+  return (
+    <div style={{ marginBottom: '12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <strong style={{ overflowWrap: 'anywhere' }}>{team.playerName}</strong>
+        <button
+          ref={triggerRef}
+          type="button"
+          style={actionButtonStyles}
+          aria-expanded={draft !== null}
+          aria-controls={draft !== null ? 'team-name-editor' : undefined}
+          onClick={() => {
+            if (draft !== null) {
+              if (!rename.isPending) close();
+              return;
+            }
+            onEdit();
+            rename.reset();
+            setDraft(team.playerName);
+          }}
+        >
+          Rename team
+        </button>
+      </div>
+      {draft !== null && (
+        <form
+          id="team-name-editor"
+          style={{ display: 'grid', gap: '8px', marginTop: '8px', maxWidth: '360px' }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name && name !== team.playerName && !rename.isPending) rename.mutate(name);
+          }}
+        >
+          <label htmlFor="team-name" style={hintTextStyles}>Team name</label>
+          <input
+            id="team-name"
+            style={{ ...dropdownStyles, fontSize: '16px' }}
+            value={draft}
+            autoFocus
+            required
+            disabled={rename.isPending}
+            onChange={(event) => {
+              rename.reset();
+              setDraft(event.target.value);
+            }}
+          />
+          {rename.error && <div role="alert" style={errorBoxStyles}>{rename.error.message}</div>}
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              style={actionButtonStyles}
+              disabled={!name || name === team.playerName || rename.isPending}
+              type="submit"
+            >
+              {rename.isPending ? 'Saving…' : 'Save name'}
+            </button>
+            <button style={actionButtonStyles} type="button" disabled={rename.isPending} onClick={close}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 type PlayerGamesBrowserProps = {
   mode?: GamesBrowserMode;
   showScoreEstimateStatus?: boolean;
@@ -1619,6 +1704,13 @@ export function PlayerGamesBrowser({
             {mobileGroupSelect}
             {selectedPlayerGroup && playerStats ? (
               <>
+                {mode === 'teams' && canEditTenant && (
+                  <TeamNameEditor
+                    key={selectedPlayerGroup.playerKey}
+                    team={selectedPlayerGroup}
+                    onEdit={() => setSelectedPlayerKey(selectedPlayerGroup.playerKey)}
+                  />
+                )}
                 <div
                   style={{
                     display: 'flex',

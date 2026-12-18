@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type { StoredImageSummary } from '@/types/stored-image';
 import { ScorecardQueryProvider } from './ScorecardQueryProvider';
 import { fireEvent, render as renderComponent, screen, waitFor } from '@testing-library/react';
 import { StoredImagesLibrary } from './StoredImagesLibrary';
@@ -30,7 +31,7 @@ const mockedSaveStoredImageTeam = saveStoredImageTeam as jest.MockedFunction<
 >;
 
 const originalMatchMedia = window.matchMedia;
-const buildImage = (page: number, index: number) => ({
+const buildImage = (page: number, index: number): StoredImageSummary => ({
   id: `image-page-${page}-${index + 1}`,
   previewUrl: '/test-preview.jpg',
   team: null,
@@ -46,6 +47,7 @@ const buildImage = (page: number, index: number) => ({
     {
       id: `game-page-${page}-${index + 1}`,
       gameIndex: 0,
+      team: null,
       isEstimate: false,
       playerName: `Library Player ${page}-${index + 1}`,
       totalScore: 20,
@@ -81,6 +83,7 @@ beforeEach(() => {
     ...game,
     id: `saved-${gameIndex}`,
     gameIndex,
+    team: null,
     isEstimate: false
   }));
   mockedSaveStoredImageTeam.mockImplementation(async (imageId, assignment) => ({
@@ -89,7 +92,7 @@ beforeEach(() => {
     isLeagueGame: assignment.isLeagueGame ?? false,
     opponentTeam: null,
     team:
-      'teamName' in assignment
+      assignment.teamName
         ? { id: 'created-team', name: assignment.teamName }
         : assignment.teamId
           ? { id: assignment.teamId, name: 'Wednesday League' }
@@ -172,12 +175,14 @@ describe('StoredImagesLibrary', () => {
             {
               ...createEmptyGame('Library Player 1-1'),
               id: 'game-0',
+              team: null,
               gameIndex: 0,
               isEstimate: false
             },
             {
               ...createEmptyGame('Library Player 1-1B'),
               id: 'game-2',
+              team: null,
               gameIndex: 2,
               isEstimate: false
             }
@@ -227,11 +232,39 @@ describe('StoredImagesLibrary', () => {
     expect(await screen.findByDisplayValue('Wednesday League')).toBeVisible();
   });
 
-  it('persists the league-game toggle in the selected image', async () => {
+  it.each([0, 7, 9])('hides the league-game toggle with %s scores', async (count) => {
+    const image = buildImage(1, 0);
     mockedLoadStoredImages.mockResolvedValueOnce({
       ...buildPage(1, 1, 1),
-      totalImages: 1
+      totalImages: 1,
+      images: [{
+        ...image,
+        games: Array.from({ length: count }, (_, gameIndex) => ({ ...image.games[0], gameIndex }))
+      }]
     });
+
+    render(<StoredImagesLibrary />);
+
+    expect(await screen.findByRole('combobox', { name: 'Team' })).toBeVisible();
+    expect(screen.queryByRole('switch', { name: 'League game' })).not.toBeInTheDocument();
+  });
+
+  it('persists the league-game toggle with eight scores', async () => {
+    const image = buildImage(1, 0);
+    const games = Array.from({ length: 8 }, (_, gameIndex) => ({ ...image.games[0], gameIndex }));
+    mockedLoadStoredImages.mockResolvedValueOnce({
+      ...buildPage(1, 1, 1),
+      totalImages: 1,
+      images: [{ ...image, games }]
+    });
+    mockedSaveStoredImageTeam
+      .mockResolvedValueOnce({ ...image, games, isLeagueGame: true })
+      .mockResolvedValueOnce({
+        ...image,
+        games,
+        isLeagueGame: true,
+        opponentTeam: { id: 'team-1', name: 'Wednesday League' }
+      });
 
     render(<StoredImagesLibrary />);
 
@@ -245,8 +278,51 @@ describe('StoredImagesLibrary', () => {
         isLeagueGame: true
       })
     );
-    expect(await screen.findByRole('combobox', { name: 'Team 1' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Team 2' })).toBeVisible();
+    const results = await screen.findByRole('region', { name: 'League score breakdown' });
+    expect(results).toBeVisible();
     expect(leagueSwitch).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Team 2: Unassigned' }));
+    const input = screen.getByRole('combobox', { name: 'Team 2' });
+    expect(input).toHaveFocus();
+    fireEvent.click(await screen.findByRole('option', { name: 'Wednesday League' }));
+    await waitFor(() =>
+      expect(mockedSaveStoredImageTeam).toHaveBeenCalledWith('image-page-1-1', {
+        opponentTeamId: 'team-1'
+      })
+    );
+    await waitFor(() => expect(input).not.toBeInTheDocument());
+  });
+
+  it('opens the assigned team editor on double-click and excludes the other team', async () => {
+    mockedLoadStoredImages.mockResolvedValueOnce({
+      ...buildPage(1, 1, 1),
+      images: [{
+        ...buildImage(1, 0),
+        isLeagueGame: true,
+        team: { id: 'team-2', name: 'Tuesday League' },
+        opponentTeam: { id: 'team-1', name: 'Wednesday League' }
+      }]
+    });
+
+    render(<StoredImagesLibrary />);
+
+    const team = await screen.findByRole('button', { name: 'Edit Team 1: Tuesday League' });
+    fireEvent.click(team, { detail: 1 });
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    fireEvent.doubleClick(team);
+    const input = screen.getByRole('combobox', { name: 'Team 1' });
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.queryByRole('option', { name: 'Wednesday League' })).not.toBeInTheDocument();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    await waitFor(() => expect(team).toHaveFocus());
+
+    fireEvent.doubleClick(team);
+    expect(screen.getByRole('combobox', { name: 'Team 1' })).toBeVisible();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 });
