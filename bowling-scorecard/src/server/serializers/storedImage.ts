@@ -61,6 +61,7 @@ export const storedImageInclude = {
       id: true,
       status: true,
       provider: true,
+      promptId: true,
       model: true,
       startedAt: true,
       errorMessage: true,

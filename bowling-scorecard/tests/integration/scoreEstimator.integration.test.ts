@@ -3,6 +3,7 @@ import { processScoreEstimatorJob } from '@/server/services/scoreEstimator';
 import { getObject } from '@/server/storage/client';
 import { normalizeImageDataUrl } from '@/server/utils/image';
 import { runProvider } from '@/server/providers';
+import { BOWLING_EXTRACTION_PROMPT } from '@/server/prompts/bowling';
 import { getProviderModel, getRuntimeSettings } from '@/server/config/appConfig';
 import { createTenantUserFixture, resetDatabase } from './helpers';
 
@@ -228,6 +229,9 @@ describe('score estimator processor with PostgreSQL', () => {
       })
     ).rejects.toThrow('expected player scores');
 
+    expect(mockRunProvider).toHaveBeenCalledWith('openai', expect.objectContaining({
+      prompt: BOWLING_EXTRACTION_PROMPT
+    }));
     await expect(prisma.bowlingScore.findUnique({ where: { id: prior.id } })).resolves.not.toBeNull();
   });
 

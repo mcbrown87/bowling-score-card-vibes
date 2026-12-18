@@ -60,7 +60,8 @@ export async function GET(request: Request) {
       const active = getActiveEstimate(image);
       if (active?.status !== 'pending' || !serialized.estimateProgress) return serialized;
 
-      const key = JSON.stringify([active.provider, active.model, image.isLeagueGame]);
+      // An image can be classified as a league game after scoring finishes.
+      const key = JSON.stringify([active.provider, active.model, active.promptId]);
       let average = averages.get(key);
       if (!average) {
         average = prisma.lLMRequest.findMany({
@@ -72,7 +73,8 @@ export async function GET(request: Request) {
               { model: active.model },
               ...(active.model ? [{ rawRequest: { path: ['providerModel'], equals: active.model } }] : [])
             ],
-            storedImage: { tenantId: tenantAccess.tenantId, isLeagueGame: image.isLeagueGame }
+            promptId: active.promptId,
+            storedImage: { tenantId: tenantAccess.tenantId }
           },
           orderBy: { completedAt: 'desc' },
           take: 20,

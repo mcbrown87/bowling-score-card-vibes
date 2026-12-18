@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { getBowlingExtractionPrompt } from '@/server/prompts/bowling';
+import { BOWLING_EXTRACTION_PROMPT } from '@/server/prompts/bowling';
 import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
@@ -80,13 +80,11 @@ export async function POST(_request: Request, context: RouteContext) {
     const settings = await getRuntimeSettings();
     const provider = settings.activeProvider;
     const providerModel = await getProviderModel(provider);
-    const extractionPrompt = getBowlingExtractionPrompt(storedImage.isLeagueGame);
-    const promptVersion = PROMPT_VERSION(storedImage.isLeagueGame);
     const [promptRecord] = await prisma.$transaction([
       prisma.prompt.upsert({
-        where: { version: promptVersion },
-        update: { content: extractionPrompt },
-        create: { version: promptVersion, content: extractionPrompt }
+        where: { version: PROMPT_VERSION },
+        update: { content: BOWLING_EXTRACTION_PROMPT },
+        create: { version: PROMPT_VERSION, content: BOWLING_EXTRACTION_PROMPT }
       })
     ]);
 
@@ -96,7 +94,7 @@ export async function POST(_request: Request, context: RouteContext) {
       model: providerModel,
       promptId: promptRecord.id,
       rawRequest: {
-        promptVersion,
+        promptVersion: PROMPT_VERSION,
         providerModel,
         existingStoredImage: storedImage.id
       }

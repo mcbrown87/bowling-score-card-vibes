@@ -133,6 +133,56 @@ describe('API routes with PostgreSQL', () => {
     await expect(prisma.bowlingScore.count()).resolves.toBe(0);
   });
 
+  it('estimates scoring time from uploads classified as league games after scoring', async () => {
+    const fixture = await createTenantUserFixture('timing-user');
+    auth.mockResolvedValue({ user: { id: fixture.user.id } });
+
+    const prompt = await prisma.prompt.create({
+      data: { version: 'timing-prompt', content: 'Extract scores' }
+    });
+    const imageData = {
+      bucket: 'test-bucket',
+      tenantId: fixture.tenant.id,
+      userId: fixture.user.id
+    };
+    const requestData = {
+      promptId: prompt.id,
+      provider: 'openai',
+      model: 'test-model'
+    };
+    const pending = await prisma.storedImage.create({
+      data: {
+        ...imageData,
+        objectKey: 'pending.jpg',
+        llmRequests: { create: { ...requestData, status: 'pending' } }
+      }
+    });
+    for (const durationMs of [50_000, 60_000, 70_000]) {
+      await prisma.storedImage.create({
+        data: {
+          ...imageData,
+          objectKey: `completed-${durationMs}.jpg`,
+          isLeagueGame: true,
+          llmRequests: {
+            create: { ...requestData, status: 'succeeded', durationMs, completedAt: new Date() }
+          }
+        }
+      });
+    }
+
+    const { GET } = await import('@/app/api/stored-images/route');
+    const response = await GET(new Request('http://localhost/api/stored-images'));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      images: expect.arrayContaining([
+        expect.objectContaining({
+          id: pending.id,
+          estimateProgress: { startedAt: expect.any(String), expectedDurationMs: 60_000 }
+        })
+      ])
+    });
+  });
+
   it('paginates stored images without leaking another tenant records', async () => {
     const active = await createTenantUserFixture('library-owner');
     const other = await createTenantUserFixture('other-library-owner');

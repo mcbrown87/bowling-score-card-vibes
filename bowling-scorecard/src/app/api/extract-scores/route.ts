@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { getBowlingExtractionPrompt } from '@/server/prompts/bowling';
+import { BOWLING_EXTRACTION_PROMPT } from '@/server/prompts/bowling';
 import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
     });
 
     const providerModel = await getProviderModel(provider);
-    const requestPrompt = getBowlingExtractionPrompt(isLeagueGame, parsed.prompt);
+    const requestPrompt = parsed.prompt ?? BOWLING_EXTRACTION_PROMPT;
 
     const rawRequestData: Prisma.JsonObject = {
       prompt: requestPrompt,
@@ -136,9 +136,9 @@ export async function POST(request: Request) {
 
     const [promptRecord] = await prisma.$transaction([
       prisma.prompt.upsert({
-        where: { version: PROMPT_VERSION(isLeagueGame) },
+        where: { version: PROMPT_VERSION },
         update: { content: requestPrompt },
-        create: { version: PROMPT_VERSION(isLeagueGame), content: requestPrompt }
+        create: { version: PROMPT_VERSION, content: requestPrompt }
       })
     ]);
 

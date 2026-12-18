@@ -45,16 +45,3 @@ Strict instructions:
 9. Return JSON only; no code fences, comments, or extra prose.`;
 
 export const LEAGUE_GAME_PLAYER_COUNT = 8;
-
-export const getBowlingExtractionPrompt = (
-  isLeagueGame: boolean,
-  basePrompt = BOWLING_EXTRACTION_PROMPT
-) =>
-  isLeagueGame
-    ? `${basePrompt}
-
-League-game requirements:
-10. This image is a league scorecard containing two teams and exactly ${LEAGUE_GAME_PLAYER_COUNT} player score rows in total.
-11. Extract all ${LEAGUE_GAME_PLAYER_COUNT} players, preserving their visual top-to-bottom order. Do not stop after the first complete player or the first team.
-12. Before returning, count the players array. If it does not contain exactly ${LEAGUE_GAME_PLAYER_COUNT} complete players, re-scan the entire image for omitted rows.`
-    : basePrompt;

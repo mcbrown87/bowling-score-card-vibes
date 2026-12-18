@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import {
-  getBowlingExtractionPrompt,
+  BOWLING_EXTRACTION_PROMPT,
   LEAGUE_GAME_PLAYER_COUNT
 } from '@/server/prompts/bowling';
 import { prisma } from '@/server/db/client';
@@ -20,9 +20,7 @@ import {
 } from '@/server/services/leagueGameResults';
 
 export const INCLUDE_LLM_RAW = process.env.INCLUDE_LLM_RAW === 'true';
-const BASE_PROMPT_VERSION = process.env.BOWLING_PROMPT_VERSION ?? 'bowling-v3-exhaustive';
-export const PROMPT_VERSION = (isLeagueGame: boolean) =>
-  isLeagueGame ? `${BASE_PROMPT_VERSION}-league-8` : BASE_PROMPT_VERSION;
+export const PROMPT_VERSION = process.env.BOWLING_PROMPT_VERSION ?? 'bowling-v3-exhaustive';
 
 export type ScoreEstimatorJobPayload = {
   storedImageId: string;
@@ -87,7 +85,6 @@ export const processScoreEstimatorJob = async ({
     const dataUrl = `data:${mediaType};base64,${bodyBuffer.toString('base64')}`;
     const normalizedImage = await normalizeImageDataUrl(dataUrl);
 
-    const extractionPrompt = getBowlingExtractionPrompt(storedImage.isLeagueGame);
     const inferLeagueGame = llmRequest.status !== 'succeeded' &&
       llmRequest.rawRequest !== null &&
       typeof llmRequest.rawRequest === 'object' &&
@@ -95,7 +92,7 @@ export const processScoreEstimatorJob = async ({
       llmRequest.rawRequest.inferLeagueGame === true;
     const rawRequestData: Prisma.JsonObject = {
       inferLeagueGame,
-      prompt: extractionPrompt,
+      prompt: BOWLING_EXTRACTION_PROMPT,
       providerModel,
       existingStoredImage: storedImage.id,
       convertedImage: normalizedImage.converted
@@ -113,7 +110,7 @@ export const processScoreEstimatorJob = async ({
 
     const result = await runProvider(provider, {
       imageDataUrl: normalizedImage.dataUrl,
-      prompt: extractionPrompt,
+      prompt: BOWLING_EXTRACTION_PROMPT,
       model: providerModel
     });
 
