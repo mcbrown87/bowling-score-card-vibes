@@ -5,7 +5,7 @@ import { auth } from '@/server/auth';
 import { getTenantAccessForSession } from '@/server/auth/tenant';
 import { prisma } from '@/server/db/client';
 import { getProviderModel, getRuntimeSettings } from '@/server/config/appConfig';
-import { enqueueScoreEstimatorJob } from '@/server/queues/scoreEstimatorQueue';
+import { submitScoreEstimate } from '@/server/services/submitScoreEstimate';
 import { serializeStoredImage, storedImageInclude } from '@/server/serializers/storedImage';
 import {
   PROMPT_VERSION
@@ -90,38 +90,17 @@ export async function POST(_request: Request, context: RouteContext) {
       })
     ]);
 
-    const llmRequest = await prisma.lLMRequest.create({
-      data: {
-        storedImageId: storedImage.id,
-        provider,
-        model: providerModel,
-        promptId: promptRecord.id,
-        status: 'queued',
-        rawRequest: {
-          promptVersion,
-          providerModel,
-          existingStoredImage: storedImage.id
-        }
+    const llmRequest = await submitScoreEstimate({
+      storedImageId: storedImage.id,
+      provider,
+      model: providerModel,
+      promptId: promptRecord.id,
+      rawRequest: {
+        promptVersion,
+        providerModel,
+        existingStoredImage: storedImage.id
       }
     });
-
-    try {
-      await enqueueScoreEstimatorJob({
-        storedImageId: storedImage.id,
-        llmRequestId: llmRequest.id
-      });
-    } catch (error) {
-      await prisma.lLMRequest.update({
-        where: { id: llmRequest.id },
-        data: {
-          status: 'failed',
-          errorMessage:
-            error instanceof Error ? error.message : 'Unable to enqueue score estimation request'
-        }
-      });
-
-      throw error;
-    }
 
     const refreshedImage = await prisma.storedImage.findUnique({
       where: { id: storedImage.id },

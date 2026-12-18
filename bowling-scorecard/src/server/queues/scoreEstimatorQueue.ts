@@ -1,6 +1,6 @@
 import { Queue, Worker } from 'bullmq';
 
-import { logger } from '@/server/utils/logger';
+import { getQueueConnectionOptions, logWorkerLifecycle } from '@/server/queues/bullmq';
 import {
   type ScoreEstimatorJobPayload,
   processScoreEstimatorJob
@@ -21,21 +21,14 @@ type QueueGlobals = typeof globalThis & {
 
 const globalQueue = globalThis as QueueGlobals;
 
-const resolveOptions = (options: ScoreEstimatorQueueOptions = {}) => ({
-  queueName: options.queueName ?? process.env.SCORE_ESTIMATE_QUEUE ?? 'score-estimates',
-  redisUrl: options.redisUrl ?? process.env.REDIS_URL ?? 'redis://127.0.0.1:6379'
-});
+const getQueueName = (options: ScoreEstimatorQueueOptions) =>
+  options.queueName ?? process.env.SCORE_ESTIMATE_QUEUE ?? 'score-estimates';
 
-const getConnectionOptions = (redisUrl: string) => ({
-  connection: {
-    url: redisUrl
-  }
-});
-
-export const createScoreEstimatorQueue = (options: ScoreEstimatorQueueOptions = {}) => {
-  const { queueName, redisUrl } = resolveOptions(options);
-  return new Queue<ScoreEstimatorJobPayload>(queueName, getConnectionOptions(redisUrl));
-};
+export const createScoreEstimatorQueue = (options: ScoreEstimatorQueueOptions = {}) =>
+  new Queue<ScoreEstimatorJobPayload>(
+    getQueueName(options),
+    getQueueConnectionOptions(options.redisUrl)
+  );
 
 export const getScoreEstimatorQueue = () => {
   if (!globalQueue.scoreEstimatorQueue) {
@@ -54,37 +47,19 @@ export const enqueueScoreEstimatorJob = async (payload: ScoreEstimatorJobPayload
 };
 
 export const createScoreEstimatorWorker = (options: ScoreEstimatorWorkerOptions = {}) => {
-  const { queueName, redisUrl } = resolveOptions(options);
+  const processor = options.processor ?? processScoreEstimatorJob;
   const worker = new Worker<ScoreEstimatorJobPayload>(
-    queueName,
+    getQueueName(options),
     async (job) => {
-      logger.info('Score estimator job started', {
-        jobId: job.id,
-        storedImageId: job.data.storedImageId
-      });
-      await (options.processor ?? processScoreEstimatorJob)(job.data);
+      await processor(job.data);
     },
-    getConnectionOptions(redisUrl)
+    getQueueConnectionOptions(options.redisUrl)
   );
 
-  worker.on('active', (job) => {
-    logger.info('Score estimator worker processing job', {
-      jobId: job.id,
-      storedImageId: job.data.storedImageId
-    });
-  });
-
-  worker.on('completed', (job) => {
-    logger.info('Score estimator job completed', {
-      jobId: job.id
-    });
-  });
-
-  worker.on('failed', (job, error) => {
-    logger.error('Score estimator job failed', error, {
-      jobId: job?.id
-    });
-  });
+  logWorkerLifecycle(worker, (job) => ({
+    storedImageId: job.data.storedImageId,
+    llmRequestId: job.data.llmRequestId
+  }));
 
   return worker;
 };

@@ -12,7 +12,7 @@ flowchart TD
         ExtractRoute[/api/extract-scores/route.ts/]
         StoredImagesRoute[/api/stored-images/route.ts/]
         Queue[scoreEstimatorQueue.ts]
-        Worker[workers/scoreEstimator.ts]
+        Worker[workers/index.ts]
         Prisma[(Prisma/Postgres)]
         Storage[(S3/MinIO bucket)]
     end
