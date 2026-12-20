@@ -455,6 +455,7 @@ async function seedBootstrapData() {
         name: `Bootstrap User ${sequence}`,
         passwordHash: extraUserPasswordHash,
         role: 'USER',
+        lastActiveAt: index % 2 === 0 ? new Date(Date.UTC(2026, 0, 2, 12, index)) : null,
         lastLoginAt: index % 2 === 0 ? new Date(Date.UTC(2026, 0, 1, 12, index)) : null
       }
     });

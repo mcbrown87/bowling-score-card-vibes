@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { AppActivityTracker } from '@/components/AppActivityTracker';
 import { ScorecardQueryProvider } from '@/components/ScorecardQueryProvider';
 import { AppHeader } from '@/components/AppHeader';
 import styles from '@/components/AppHeader.module.css';
@@ -13,6 +14,7 @@ export default async function ScorecardsLayout({ children }: { children: ReactNo
 
   return (
     <ScorecardQueryProvider key={JSON.stringify([session.user.id, tenantAccess?.tenantId])}>
+      <AppActivityTracker />
       <div className={styles.shell}>
         <AppHeader
           userLabel={`Signed in as ${session.user.name ?? session.user.email}`}

@@ -23,6 +23,7 @@ const tenantOne = {
       email: 'owner@example.com',
       name: 'Owner User',
       role: 'OWNER' as const,
+      lastActiveAt: '2026-07-19T13:00:00.000Z',
       lastLoginAt: '2026-07-19T12:00:00.000Z',
       isActiveTenant: true
     }
@@ -42,6 +43,7 @@ const tenantTwo = {
       email: 'member@example.com',
       name: 'Member User',
       role: 'MEMBER' as const,
+      lastActiveAt: null,
       lastLoginAt: null,
       isActiveTenant: false
     }
@@ -70,14 +72,26 @@ describe('AdminConsole tenancy management', () => {
     ]);
     expect(picker).toHaveValue('tenant-1');
     expect(screen.getByText('Owner User')).toBeVisible();
-    expect(screen.getByText(/Jul 19, 2026.*12:00 PM UTC/)).toHaveAttribute(
-      'datetime', tenantOne.members[0].lastLoginAt
-    );
+    const localDateFormat = new Intl.DateTimeFormat(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short'
+    });
+    const { lastActiveAt, lastLoginAt } = tenantOne.members[0];
+    for (const timestamp of [lastActiveAt, lastLoginAt]) {
+      expect(screen.getByText(localDateFormat.format(new Date(timestamp)))).toHaveAttribute(
+        'datetime', timestamp
+      );
+    }
     expect(screen.queryByLabelText('Tenancy role for member@example.com')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
 
     expect(screen.getByText('Member User')).toBeVisible();
+    expect(screen.getByText('Last active: No record')).toBeVisible();
     expect(screen.getByText('Last signed in: No record')).toBeVisible();
     expect(screen.queryByLabelText('Tenancy role for owner@example.com')).not.toBeInTheDocument();
   });
@@ -134,6 +148,7 @@ describe('AdminConsole tenancy management', () => {
           email: 'new@example.com',
           name: 'New Member',
           role: 'MEMBER' as const,
+          lastActiveAt: null,
           lastLoginAt: null,
           isActiveTenant: false
         }

@@ -7,17 +7,12 @@ import { CheckCircle2, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 
 import { TenantInviteControls } from './TenantInviteControls';
 
-const loginDateFormat = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'UTC'
-});
-
 type TenantMember = {
   userId: string;
   email: string;
   name: string | null;
   role: 'OWNER' | 'MEMBER';
+  lastActiveAt: string | null;
   lastLoginAt: string | null;
   isActiveTenant: boolean;
 };
@@ -125,6 +120,19 @@ export function AdminConsole({
   const [renamingTenant, setRenamingTenant] = useState(false);
   const [mutatingMemberId, setMutatingMemberId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [activityDateFormat, setActivityDateFormat] = useState<Intl.DateTimeFormat>();
+
+  useEffect(() => {
+    setActivityDateFormat(new Intl.DateTimeFormat(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short'
+    }));
+  }, []);
+
   const sortedTenants = useMemo(
     () => sortTenantsByImageCount(tenants),
     [tenants]
@@ -625,13 +633,18 @@ export function AdminConsole({
                           {member.role === 'OWNER' ? 'Owner' : 'Read-only member'}
                           {member.isActiveTenant && <span className={styles.active}> · Active</span>}
                         </p>
-                        <p className={styles.metadata}>
-                          Last signed in: {member.lastLoginAt ? (
-                            <time dateTime={member.lastLoginAt}>
-                              {loginDateFormat.format(new Date(member.lastLoginAt))} UTC
-                            </time>
-                          ) : 'No record'}
-                        </p>
+                        {([
+                          ['Last active', member.lastActiveAt],
+                          ['Last signed in', member.lastLoginAt]
+                        ] as const).map(([label, timestamp]) => (
+                          <p key={label} className={styles.metadata}>
+                            {label}: {timestamp ? (
+                              <time dateTime={timestamp}>
+                                {activityDateFormat?.format(new Date(timestamp))}
+                              </time>
+                            ) : 'No record'}
+                          </p>
+                        ))}
                       </div>
                       <details>
                         <summary aria-label={`Actions for ${member.email}`}>Member actions</summary>

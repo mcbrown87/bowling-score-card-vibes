@@ -60,6 +60,7 @@ export default async function AdminPage() {
                 id: true,
                 email: true,
                 name: true,
+                lastActiveAt: true,
                 lastLoginAt: true,
                 activeTenantId: true
               }
@@ -105,6 +106,7 @@ export default async function AdminPage() {
             email: membership.user.email,
             name: membership.user.name,
             role: membership.role,
+            lastActiveAt: membership.user.lastActiveAt?.toISOString() ?? null,
             lastLoginAt: membership.user.lastLoginAt?.toISOString() ?? null,
             isActiveTenant: membership.user.activeTenantId === tenant.id
           }))
