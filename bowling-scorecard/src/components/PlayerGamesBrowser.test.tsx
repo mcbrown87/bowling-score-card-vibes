@@ -5,6 +5,7 @@ import { PlayerGamesBrowser } from './PlayerGamesBrowser';
 import {
   loadStoredImages,
   loadTeamRosterStatus,
+  recordBeerFramePurchase,
   renameBowlingTeam,
   saveTeamRosterPlayerStatus
 } from '@/utils/storedImages';
@@ -22,6 +23,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/utils/storedImages', () => ({
   loadStoredImages: jest.fn(),
   loadTeamRosterStatus: jest.fn(),
+  recordBeerFramePurchase: jest.fn(),
   renameBowlingTeam: jest.fn(),
   saveTeamRosterPlayerStatus: jest.fn()
 }));
@@ -830,6 +832,14 @@ describe('PlayerGamesBrowser', () => {
           team,
           opponentTeam,
           isLeagueGame: true,
+          beerFrames: {
+            eligibleTeamIds: [team.id],
+            frames: [
+              { teamId: team.id, playerId: null, playerName: null, gameIndex: 0, frameNumber: 1, boughtAt: null },
+              { teamId: team.id, playerId: null, playerName: null, gameIndex: 1, frameNumber: 4, boughtAt: null },
+              { teamId: team.id, playerId: null, playerName: null, gameIndex: 0, frameNumber: 10, boughtAt: null }
+            ]
+          },
           games: [
             makeGame('Alice', 0, [2, 4]),
             makeGame('Bob', 1, [1, 2, 10]),
@@ -869,27 +879,29 @@ describe('PlayerGamesBrowser', () => {
   });
 
   it.each([
-    { name: 'legacy league lineups', hasOpponent: true, hasMissingRoll: false, expected: 1 },
-    { name: 'league lineups with an unknown opponent', hasOpponent: false, hasMissingRoll: false, expected: 'N/A' },
-    { name: 'lineups with missing first balls', hasOpponent: true, hasMissingRoll: true, expected: 'N/A' }
-  ])('handles $name in the team beer-frame timeline', async ({ hasOpponent, hasMissingRoll, expected }) => {
+    { name: 'persisted beer frames', eligible: true, hasBeerFrame: true, expected: 1 },
+    { name: 'complete lineups with no beer frames', eligible: true, hasBeerFrame: false, expected: 0 },
+    { name: 'incomplete lineups', eligible: false, hasBeerFrame: false, expected: 'N/A' }
+  ])('handles $name in the team beer-frame timeline', async ({ eligible, hasBeerFrame, expected }) => {
     const page = buildStoredImagesPage();
     const team = { id: 'home', name: 'Home' };
-    const opponentTeam = hasOpponent ? { id: 'away', name: 'Visitors' } : null;
-    const games = ['Alice', 'Bob', 'Carol', 'Drew', 'Emma', 'Finn', 'Grace', 'Hank'].map((name, gameIndex) => {
-      const game = buildGame(name, Array(10).fill(150));
-      if (gameIndex >= 1 && gameIndex <= 3) {
-        game.frames[0] = { ...game.frames[0], rolls: [{ pins: 10 }], isStrike: true };
-      }
-      if (gameIndex === 2 && hasMissingRoll) {
-        game.frames[1] = { ...game.frames[1], rolls: [] };
-      }
-      return { ...game, gameIndex, team: null };
-    });
+    const games = ['Alice', 'Bob', 'Carol'].map((name, gameIndex) => ({
+      ...buildGame(name, Array(10).fill(150)),
+      gameIndex,
+      team
+    }));
     mockedLoadStoredImages.mockResolvedValue({
       ...page,
       totalImages: 1,
-      images: [{ ...page.images[0], team, opponentTeam, isLeagueGame: true, games }]
+      images: [{
+        ...page.images[0],
+        team,
+        games,
+        beerFrames: {
+          eligibleTeamIds: eligible ? [team.id] : [],
+          frames: hasBeerFrame ? [{ teamId: team.id, playerId: null, playerName: null, gameIndex: 0, frameNumber: 1, boughtAt: null }] : []
+        }
+      }]
     });
 
     render(<PlayerGamesBrowser mode="teams" />);
@@ -897,6 +909,48 @@ describe('PlayerGamesBrowser', () => {
 
     const chart = screen.getByRole('img', { name: 'Beer frames over time' });
     expect(within(chart).getByText(new RegExp(`alice-1\\.jpg • Beer frames ${expected}\\b`))).toBeInTheDocument();
+  });
+
+  it('lists unpaid frames across all games and updates the picker after recording a purchase', async () => {
+    window.innerWidth = 500;
+    const page = buildStoredImagesPage();
+    const frame = {
+      teamId: null,
+      playerId: null,
+      playerName: 'Alice',
+      gameIndex: 0,
+      frameNumber: 3
+    };
+    mockedLoadStoredImages.mockResolvedValue({
+      ...page,
+      canEdit: true,
+      images: page.images.map((image, index) => ({
+        ...image,
+        isLeagueGame: false,
+        opponentTeam: null,
+        games: image.games.map((game) => ({ ...game, team: null })),
+        beerFrames: index === 0 ? {
+          eligibleTeamIds: [null],
+          frames: [
+            { ...frame, boughtAt: null },
+            { ...frame, frameNumber: 5, boughtAt: '2026-04-01T15:00:00.000Z' }
+          ]
+        } : undefined
+      }))
+    });
+    jest.mocked(recordBeerFramePurchase).mockResolvedValueOnce('2026-04-02T15:00:00.000Z');
+
+    render(<PlayerGamesBrowser />);
+    const card = await screen.findByRole('region', { name: 'Beer frames owed' });
+    expect(within(card).getByText(/alice-1.jpg/)).toBeVisible();
+    expect(within(card).getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByRole('option', { name: 'Alice (2) · 1 beer frame owed' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Games shown'), { target: { value: '1' } });
+
+    fireEvent.click(within(card).getByRole('checkbox', { name: 'Beers bought for frame 3' }));
+    await waitFor(() => expect(card).not.toBeInTheDocument());
+    expect(recordBeerFramePurchase).toHaveBeenCalledWith('img-a1', frame);
+    expect(screen.getByRole('option', { name: 'Alice (2)' })).toBeInTheDocument();
   });
 
   it('shows a frame trend preview on hover for hover-capable layouts', async () => {

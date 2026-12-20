@@ -1,4 +1,8 @@
 import type { Prisma } from '@prisma/client';
+import { getEligibleBeerFrameLineups } from '@/server/services/beerFrames';
+import { selectLatestScores } from '@/server/utils/selectLatestScores';
+
+export { selectLatestScores } from '@/server/utils/selectLatestScores';
 
 export const storedImageInclude = {
   scores: {
@@ -43,6 +47,7 @@ export const storedImageInclude = {
       name: true
     }
   },
+  beerFrames: { orderBy: [{ frameNumber: 'asc' }, { gameIndex: 'asc' }] },
   leagueGameResult: {
     include: {
       points: {
@@ -75,19 +80,6 @@ export type StoredImageWithRelations = Prisma.StoredImageGetPayload<{
   include: typeof storedImageInclude;
 }>;
 
-export const selectLatestScores = <Score extends { gameIndex: number; isEstimate: boolean }>(
-  scores: Score[]
-): Score[] =>
-  Object.values(
-    scores.reduce<Record<number, (typeof scores)[number]>>((acc, score) => {
-      const existing = acc[score.gameIndex];
-      if (!existing || (existing.isEstimate && !score.isEstimate)) {
-        acc[score.gameIndex] = score;
-      }
-      return acc;
-    }, {})
-  ).sort((a, b) => a.gameIndex - b.gameIndex);
-
 export function canAssignStoredImageTeams(
   scoreCount: number,
   requests: { status: string }[]
@@ -118,6 +110,15 @@ export const serializeStoredImage = (image: StoredImageWithRelations) => {
     team: image.team,
     opponentTeam: image.opponentTeam,
     isLeagueGame: image.isLeagueGame,
+    beerFrames: {
+      eligibleTeamIds: getEligibleBeerFrameLineups({
+        ...image,
+        scores: latestScores.map((score) => ({ ...score, teamId: score.team?.id ?? null }))
+      }).map(({ teamId }) => teamId),
+      frames: (image.beerFrames ?? []).map(({ teamId, playerId, playerName, gameIndex, frameNumber, boughtAt }) => ({
+        teamId, playerId, playerName, gameIndex, frameNumber, boughtAt: boughtAt?.toISOString() ?? null
+      }))
+    },
     leagueResult: image.leagueGameResult
       ? {
           teamScore: image.leagueGameResult.teamScore,

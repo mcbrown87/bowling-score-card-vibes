@@ -69,6 +69,20 @@ export type EstimateProgress = {
   expectedDurationMs: number | null;
 };
 
+export type BeerFrameEntry = {
+  teamId: string | null;
+  playerId: string | null;
+  playerName: string | null;
+  gameIndex: number;
+  frameNumber: number;
+  boughtAt: string | null;
+};
+
+export type BeerFrameSummary = {
+  eligibleTeamIds: Array<string | null>;
+  frames: BeerFrameEntry[];
+};
+
 export type StoredImagePayload = {
   id: string;
   bucket?: string;
@@ -76,6 +90,7 @@ export type StoredImagePayload = {
   team?: BowlingTeamSummary | null;
   opponentTeam?: BowlingTeamSummary | null;
   isLeagueGame?: boolean;
+  beerFrames?: BeerFrameSummary;
   leagueResult?: LeagueGameResultSummary | null;
   originalFileName?: string | null;
   contentType?: string | null;
@@ -95,6 +110,7 @@ export type StoredImageSummary = {
   team: BowlingTeamSummary | null;
   opponentTeam: BowlingTeamSummary | null;
   isLeagueGame: boolean;
+  beerFrames?: BeerFrameSummary;
   leagueResult?: LeagueGameResultSummary | null;
   originalFileName: string | null;
   contentType: string | null;

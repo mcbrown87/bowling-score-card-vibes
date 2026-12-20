@@ -1,3 +1,4 @@
+import { syncBeerFrames } from '@/server/services/beerFrames';
 import type { Prisma } from '@prisma/client';
 
 import {
@@ -188,6 +189,7 @@ export const processScoreEstimatorJob = async ({
       }
 
       await syncLeagueGameResult(tx, storedImage.id);
+      await syncBeerFrames(tx, storedImage.id);
 
       await tx.lLMRequest.update({
         where: { id: llmRequestId },

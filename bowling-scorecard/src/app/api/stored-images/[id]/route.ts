@@ -1,3 +1,4 @@
+import { syncBeerFrames } from '@/server/services/beerFrames';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
@@ -191,6 +192,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
 
       await syncLeagueGameResult(tx, updated.id);
+      await syncBeerFrames(tx, updated.id);
       return (
         (await tx.storedImage.findUnique({
           where: { id: updated.id },

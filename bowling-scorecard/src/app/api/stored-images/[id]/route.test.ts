@@ -94,6 +94,11 @@ jest.mock('@/server/services/bowlingTeams', () => ({
   findOrCreateTeamForName
 }));
 
+jest.mock('@/server/services/beerFrames', () => ({
+  ...jest.requireActual('@/server/services/beerFrames'),
+  syncBeerFrames: jest.fn()
+}));
+
 jest.mock('@/server/services/leagueGameResults', () => ({
   syncLeagueGameResult
 }));

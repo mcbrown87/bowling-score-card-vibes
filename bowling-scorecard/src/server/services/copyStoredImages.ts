@@ -1,3 +1,4 @@
+import { syncBeerFrames } from './beerFrames';
 import { Prisma } from '@prisma/client';
 
 import { prisma } from '@/server/db/client';
@@ -243,6 +244,7 @@ export async function copyStoredImagesToAccount({
           await tx.bowlingScore.createMany({
             data: scoreData
           });
+          await syncBeerFrames(tx, createdImage.id);
         }
 
         return createdImage;

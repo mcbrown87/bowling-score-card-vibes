@@ -96,6 +96,7 @@ model BowlingTeam {
   opponentStoredImages        StoredImage[]            @relation("StoredImageOpponentTeam")
   scores                      BowlingScore[]
   rosterPlayerStatuses        TeamRosterPlayerStatus[]
+  beerFrames                  BeerFrame[]
   leagueGameResultsAsTeam     LeagueGameResult[]       @relation("LeagueGameResultTeam")
   leagueGameResultsAsOpponent LeagueGameResult[]       @relation("LeagueGameResultOpponentTeam")
 
@@ -118,6 +119,7 @@ model Player {
   tenant                             Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   scores                             BowlingScore[]
   teamRosterStatuses                 TeamRosterPlayerStatus[]
+  beerFrames                         BeerFrame[]
   leaguePointResultsAsTeamPlayer     LeagueGamePointResult[]  @relation("LeagueGamePointTeamPlayer")
   leaguePointResultsAsOpponentPlayer LeagueGamePointResult[]  @relation("LeagueGamePointOpponentPlayer")
 
@@ -206,6 +208,7 @@ model StoredImage {
   opponentTeam     BowlingTeam?      @relation("StoredImageOpponentTeam", fields: [opponentTeamId], references: [id], onDelete: SetNull)
   scores           BowlingScore[]
   llmRequests      LLMRequest[]
+  beerFrames       BeerFrame[]
   leagueGameResult LeagueGameResult?
 
   @@unique([bucket, objectKey])
@@ -246,6 +249,25 @@ model BowlingScore {
   @@index([playerId])
   @@index([teamId])
   @@map("bowling_scores")
+}
+
+model BeerFrame {
+  storedImageId String
+  frameNumber   Int
+  gameIndex     Int
+  teamId        String?
+  playerId      String?
+  playerName    String?
+  boughtAt      DateTime? @db.Timestamptz(3)
+
+  storedImage StoredImage  @relation(fields: [storedImageId], references: [id], onDelete: Cascade)
+  team        BowlingTeam? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  player      Player?      @relation(fields: [playerId], references: [id], onDelete: SetNull)
+
+  @@id([storedImageId, frameNumber, gameIndex])
+  @@index([teamId])
+  @@index([playerId])
+  @@map("beer_frames")
 }
 
 model LeagueGameResult {

@@ -1,3 +1,4 @@
+import { syncBeerFrames } from '@/server/services/beerFrames';
 import { NextResponse } from 'next/server';
 
 import { auth } from '@/server/auth';
@@ -52,6 +53,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
         where: { storedImageId }
       });
       await syncLeagueGameResult(tx, storedImageId);
+      await syncBeerFrames(tx, storedImageId);
       return result;
     });
 

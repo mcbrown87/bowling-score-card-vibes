@@ -1,4 +1,5 @@
 import type {
+  BeerFrameEntry,
   BowlingTeamSummary,
   StoredGamePayload,
   StoredImagePayload,
@@ -104,6 +105,7 @@ export const normalizeStoredImage = (
     team: normalizeTeam(image.team ?? null),
     opponentTeam: normalizeTeam(image.opponentTeam ?? null),
     isLeagueGame: Boolean(image.isLeagueGame),
+    beerFrames: image.beerFrames,
     leagueResult: image.leagueResult ?? null,
     originalFileName: image.originalFileName ?? null,
     contentType: image.contentType ?? null,
@@ -300,4 +302,20 @@ export async function saveStoredGameCorrection(
 
   const storedImage = normalizeStoredImage(data.storedImage as StoredImagePayload);
   return storedImage ? Object.assign(normalized, { storedImage }) : normalized;
+}
+
+export async function recordBeerFramePurchase(
+  imageId: string,
+  frame: Omit<BeerFrameEntry, 'boughtAt'>
+): Promise<string> {
+  const response = await fetch(`/api/stored-images/${encodeURIComponent(imageId)}/beer-frames`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(frame)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || typeof data?.boughtAt !== 'string') {
+    throw new Error(data?.error ?? 'Could not record the purchase.');
+  }
+  return data.boughtAt;
 }

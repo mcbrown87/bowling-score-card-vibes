@@ -1,3 +1,4 @@
+import { syncBeerFrames } from '@/server/services/beerFrames';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -144,6 +145,7 @@ export async function PUT(request: Request, context: RouteContext) {
             }
           });
       await syncLeagueGameResult(tx, storedImageId);
+      await syncBeerFrames(tx, storedImageId);
       return saved;
     });
 

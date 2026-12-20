@@ -7,6 +7,7 @@ const tenantMembershipFindFirst = jest.fn();
 const userUpdateMany = jest.fn();
 const transaction = jest.fn();
 const copyObject = jest.fn();
+const syncBeerFrames = jest.fn();
 
 jest.mock('@/server/db/client', () => ({
   prisma: {
@@ -27,6 +28,8 @@ jest.mock('@/server/db/client', () => ({
     $transaction: transaction
   }
 }));
+
+jest.mock('./beerFrames', () => ({ syncBeerFrames }));
 
 jest.mock('@/server/storage/client', () => ({
   copyObject
@@ -107,6 +110,7 @@ describe('copyStoredImagesToAccount', () => {
       execute: false
     });
 
+    expect(syncBeerFrames).not.toHaveBeenCalled();
     expect(result.results).toEqual([
       {
         imageId: 'image-1',
@@ -175,6 +179,7 @@ describe('copyStoredImagesToAccount', () => {
         }
       ]
     });
+    expect(syncBeerFrames).toHaveBeenCalledWith(expect.any(Object), 'copied-image-1');
     expect(result.results).toEqual([
       {
         imageId: 'image-1',
@@ -199,6 +204,7 @@ describe('copyStoredImagesToAccount', () => {
       execute: true
     });
 
+    expect(syncBeerFrames).not.toHaveBeenCalled();
     expect(result.results).toEqual([
       {
         imageId: 'image-1',
@@ -242,6 +248,7 @@ describe('copyStoredImagesToAccount', () => {
       execute: true
     });
 
+    expect(syncBeerFrames).not.toHaveBeenCalled();
     expect(result.results).toEqual([
       {
         imageId: 'image-1',

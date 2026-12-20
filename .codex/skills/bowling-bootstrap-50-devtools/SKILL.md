@@ -77,6 +77,7 @@ Password: devpassword123
 - `BOOTSTRAP_RANDOM_GAMES=true` defaults to 60 images so pagination is exercised; override with `BOOTSTRAP_IMAGE_COUNT` or `--image-count`.
 - Random mode marks every third seeded image as a league game. With the default eight-player fixture, league images contain eight scores split first-four/last-four across two teams; all other images contain four scores for one team. Override players with `BOOTSTRAP_RANDOM_PLAYER_NAMES` and teams with `BOOTSTRAP_RANDOM_TEAM_NAMES` or `--random-team-names`. Configure eight player names when complete league fixtures are required.
 - Bootstrap rebuilding persists one current league result with five point comparisons for every complete league image.
+- Random mode seeds a first-frame beer frame on the first scorecard when the lineup has at least three players. Beer frames are persisted as each fixture's scores are written.
 - Random team mode seeds one disabled roster-player status per team by default so the Teams tab can exercise persisted roster status. Override the count with `BOOTSTRAP_DISABLED_ROSTER_PLAYER_COUNT` or `--disabled-roster-player-count`.
 - The bootstrap user is expected to be an admin. If `/admin` is forbidden, run this from `bowling-scorecard`:
 - The bootstrap script also creates 9 ordinary users by default so admin tenancy flows can add existing users. Override with `BOOTSTRAP_EXTRA_USER_COUNT`, `BOOTSTRAP_EXTRA_USER_PASSWORD`, `BOOTSTRAP_EXTRA_USER_EMAIL_PREFIX`, or `BOOTSTRAP_EXTRA_USER_EMAIL_DOMAIN`.

@@ -6,7 +6,9 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { bowlingTeamsKey, SCORECARD_PAGE_SIZE, storedImagesKey, storedImagesPageQuery } from '@/utils/scorecardQueries';
 import { useRouter } from 'next/navigation';
 import type {
+  BeerFrameEntry,
   StoredGameSummary,
+  StoredImagesPage,
   StoredImageSummary
 } from '@/types/stored-image';
 import {
@@ -16,6 +18,7 @@ import {
 import { aggregateBowlingStats } from '@/utils/playerBowlingStats';
 import {
   loadTeamRosterStatus,
+  recordBeerFramePurchase,
   renameBowlingTeam,
   saveTeamRosterPlayerStatus
 } from '@/utils/storedImages';
@@ -34,6 +37,7 @@ type PlayerGroup = {
   playerKey: string;
   playerName: string;
   games: PlayerGameEntry[];
+  beerFramesOwed: number;
 };
 
 type TeamRosterEntry = {
@@ -287,13 +291,13 @@ const getGameScore = (game: StoredGameSummary) => {
   return Math.max(totalScore, finalFrameScore);
 };
 
-const getImageGameTeamId = (image: StoredImageSummary, game: StoredGameSummary, index: number) => {
+const getImageGameTeamId = (image: StoredImageSummary, game: StoredGameSummary) => {
   const assignedTeamId = game.team?.id ?? game.teamId;
   if (assignedTeamId) {
     return assignedTeamId;
   }
 
-  if (image.isLeagueGame && image.opponentTeam && index >= 4) {
+  if (image.isLeagueGame && image.opponentTeam && game.gameIndex >= 4) {
     return image.opponentTeam.id;
   }
 
@@ -301,7 +305,7 @@ const getImageGameTeamId = (image: StoredImageSummary, game: StoredGameSummary, 
 };
 
 const getImageTeamGames = (image: StoredImageSummary, teamId: string | null) =>
-  image.games.filter((game, index) => getImageGameTeamId(image, game, index) === teamId);
+  image.games.filter((game) => getImageGameTeamId(image, game) === teamId);
 
 const getImageTeamScore = (games: StoredGameSummary[]) =>
   games.reduce((sum, game) => sum + getGameScore(game), 0);
@@ -316,38 +320,20 @@ const getGamePlayerKey = (game: StoredGameSummary) => {
   return game.player?.id ?? `name:${normalizePlayerLookupName(playerName)}`;
 };
 
-const getBeerFrames = ({ game, games, image }: PlayerGameEntry, mode: GamesBrowserMode) => {
-  const hasUnassignedLeagueRows = image.isLeagueGame &&
-    (!image.team || !image.opponentTeam) &&
-    image.games.some((row) => !(row.team?.id ?? row.teamId));
-  if (hasUnassignedLeagueRows) {
-    return null;
-  }
+const getBeerFrames = ({ game, image }: PlayerGameEntry, mode: GamesBrowserMode) => {
+  const teamId = getImageGameTeamId(image, game);
+  const beerFrames = image.beerFrames;
+  if (!beerFrames?.eligibleTeamIds.includes(teamId)) return null;
 
-  const lineup = mode === 'teams'
-    ? games
-    : getImageTeamGames(image, getImageGameTeamId(image, game, image.games.indexOf(game)));
-  if (lineup.length < 3) {
-    return null;
-  }
-
-  let beerFrames = 0;
-  for (let frameIndex = 0; frameIndex < 10; frameIndex += 1) {
-    const firstBalls = lineup.map((row) => {
-      const frame = frameIndex === 9 ? row.tenthFrame : row.frames[frameIndex];
-      return frame?.rolls?.[0]?.pins;
-    });
-    if (firstBalls.some((pins) => !Number.isInteger(pins) || pins < 0 || pins > 10)) {
-      return null;
-    }
-
-    const misses = lineup.filter((_, index) => firstBalls[index] !== 10);
-    if (misses.length === 1 && (mode === 'teams' || misses[0] === game)) {
-      beerFrames += 1;
-    }
-  }
-  return beerFrames;
+  return beerFrames.frames.filter((frame) =>
+    frame.teamId === teamId && (mode === 'teams' || frame.gameIndex === game.gameIndex)
+  ).length;
 };
+
+const getUnpaidBeerFrames = ({ game, image }: PlayerGameEntry) =>
+  image.beerFrames?.frames.filter((frame) => frame.gameIndex === game.gameIndex && frame.boughtAt === null) ?? [];
+
+const formatBeerFramesOwed = (count: number) => `${count} beer frame${count === 1 ? '' : 's'} owed`;
 
 const pageStyles: CSSProperties = {
   width: '100%',
@@ -1101,6 +1087,36 @@ export function PlayerGamesBrowser({
   const isRefreshing = firstPageQuery.isFetching || remainingPages.isFetching;
   const canEditTenant = firstPage?.canEdit ?? false;
   const [actionError, setError] = useState<string | null>(null);
+  const purchase = useMutation({
+    mutationFn: ({ imageId, frame }: { imageId: string; frame: BeerFrameEntry }) => {
+      const { boughtAt: _boughtAt, ...identity } = frame;
+      return recordBeerFramePurchase(imageId, identity);
+    },
+    onSuccess: async (boughtAt, { imageId, frame }) => {
+      await queryClient.cancelQueries({ queryKey: storedImagesKey });
+      queryClient.setQueriesData<StoredImagesPage>({ queryKey: storedImagesKey }, (page) =>
+        page && {
+          ...page,
+          images: page.images.map((image) => {
+            if (image.id !== imageId || !image.beerFrames) return image;
+            return {
+              ...image,
+              beerFrames: {
+                ...image.beerFrames,
+                frames: image.beerFrames.frames.map((saved) =>
+                  saved.gameIndex === frame.gameIndex && saved.frameNumber === frame.frameNumber &&
+                  saved.teamId === frame.teamId && saved.playerId === frame.playerId &&
+                  saved.playerName === frame.playerName
+                    ? { ...saved, boughtAt }
+                    : saved
+                )
+              }
+            };
+          })
+        }
+      );
+    }
+  });
   const [chosenPlayerKey, setSelectedPlayerKey] = useState<string | null>(null);
   const [chosenGameKey, setSelectedGameKey] = useState<string | null>(null);
   const [gameLimit, setGameLimit] = useState(0);
@@ -1152,7 +1168,8 @@ export function PlayerGamesBrowser({
           const entry = map.get(team.id) ?? {
             playerKey: team.id,
             playerName: team.name,
-            games: []
+            games: [],
+            beerFramesOwed: 0
           };
           entry.games.push({
             key: `${image.id}-${team.id}`,
@@ -1170,8 +1187,10 @@ export function PlayerGamesBrowser({
         const playerName = getGamePlayerName(game);
         const playerKey = getGamePlayerKey(game);
         const key = `${image.id}-${game.gameIndex}`;
-        const entry = map.get(playerKey) ?? { playerKey, playerName, games: [] };
-        entry.games.push({ key, game, games: [game], image, score: getGameScore(game) });
+        const entry = map.get(playerKey) ?? { playerKey, playerName, games: [], beerFramesOwed: 0 };
+        const playerGame = { key, game, games: [game], image, score: getGameScore(game) };
+        entry.games.push(playerGame);
+        entry.beerFramesOwed += getUnpaidBeerFrames(playerGame).length;
         map.set(playerKey, entry);
       });
     });
@@ -1186,6 +1205,12 @@ export function PlayerGamesBrowser({
 
   const selectedPlayerGroup = players.find((player) => player.playerKey === chosenPlayerKey)
     ?? players[0] ?? null;
+  const unpaidGames = useMemo(() => mode === 'players' && selectedPlayerGroup?.beerFramesOwed
+    ? sortPlayerGamesByCreatedAt(selectedPlayerGroup.games).flatMap((entry) => {
+        const frames = getUnpaidBeerFrames(entry);
+        return frames.length ? [{ entry, frames }] : [];
+      })
+    : [], [mode, selectedPlayerGroup]);
   const selectedPlayerKey = selectedPlayerGroup?.playerKey ?? null;
   const selectedGameKey = selectedPlayerGroup?.games.some((entry) => entry.key === chosenGameKey)
     ? chosenGameKey : getNewestPlayerGame(selectedPlayerGroup?.games ?? [])?.key ?? null;
@@ -1599,6 +1624,7 @@ export function PlayerGamesBrowser({
         {players.map((player) => (
           <option key={player.playerKey} value={player.playerKey}>
             {player.playerName} ({player.games.length})
+            {mode === 'players' && player.beerFramesOwed > 0 && ` · ${formatBeerFramesOwed(player.beerFramesOwed)}`}
           </option>
         ))}
       </select>
@@ -1689,6 +1715,7 @@ export function PlayerGamesBrowser({
                         <span style={{ color: '#cbd5e1', fontSize: '13px' }}>
                           {player.games.length}{' '}
                           {player.games.length === 1 ? copy.itemSingular : copy.itemPlural}
+                          {mode === 'players' && ` · ${formatBeerFramesOwed(player.beerFramesOwed)}`}
                         </span>
                       </div>
                       <span style={badgeStyles}>Best: {bestScore}</span>
@@ -2079,6 +2106,37 @@ export function PlayerGamesBrowser({
                           Click the scorecard to jump to the library with this game selected. Darker red
                           frames mark where this player averages more points.
                         </p>
+                        {purchase.error && (
+                          <p role="alert" style={errorBoxStyles}>{purchase.error.message}</p>
+                        )}
+                        {unpaidGames.length > 0 && (
+                          <section aria-labelledby="beer-frames-owed" style={{ ...chartCardStyles, marginTop: '14px' }}>
+                            <h4 id="beer-frames-owed" style={sectionTitleStyles}>Beer frames owed</h4>
+                            <ul style={{ display: 'grid', gap: '12px', listStyle: 'none', margin: 0, padding: 0 }}>
+                              {unpaidGames.map(({ entry, frames }) => (
+                                <li key={entry.key} style={{ display: 'grid', gap: '4px', overflowWrap: 'anywhere' }}>
+                                  <div>
+                                    <strong>{formatShortDate(entry.image.createdAt)}</strong>
+                                    {' · '}{entry.image.originalFileName ?? 'Scorecard'}{' · '}{entry.score} pins
+                                  </div>
+                                  {frames.map((frame) => (
+                                    <label key={frame.frameNumber} style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '32px' }}>
+                                      <input
+                                        type="checkbox"
+                                        checked={purchase.isPending && purchase.variables?.imageId === entry.image.id &&
+                                          purchase.variables.frame.gameIndex === frame.gameIndex &&
+                                          purchase.variables.frame.frameNumber === frame.frameNumber}
+                                        disabled={!canEditTenant || purchase.isPending}
+                                        onChange={() => purchase.mutate({ imageId: entry.image.id, frame })}
+                                      />
+                                      Beers bought for frame {frame.frameNumber}
+                                    </label>
+                                  ))}
+                                </li>
+                              ))}
+                            </ul>
+                          </section>
+                        )}
                       </>
                     ) : (
                       <div style={{ marginTop: '10px' }}>

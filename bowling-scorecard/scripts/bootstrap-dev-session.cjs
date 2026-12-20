@@ -1,9 +1,13 @@
 require('dotenv/config');
+require('tsx/cjs');
 
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const process = require('node:process');
 const { execFileSync } = require('node:child_process');
+
+const { syncBeerFrames } = require('../src/server/services/beerFrames.ts');
+const { lockLeagueGameSource } = require('../src/server/services/leagueGameResults.ts');
 
 const { chromium } = require('playwright');
 const { hash } = require('bcryptjs');
@@ -222,12 +226,12 @@ function randomInt(min, max) {
   return Math.floor(Math.random() * (clampedMax - clampedMin + 1)) + clampedMin;
 }
 
-function generateRandomGame(playerName, gameIndex) {
+function generateRandomGame(playerName, gameIndex, firstFramePins) {
   const frames = [];
   const rolls = [];
 
   for (let index = 0; index < 9; index += 1) {
-    const firstRoll = randomInt(0, 10);
+    const firstRoll = index === 0 && firstFramePins !== undefined ? firstFramePins : randomInt(0, 10);
 
     if (firstRoll === 10) {
       frames.push({
@@ -315,9 +319,12 @@ function buildGamesForImage(imageIndex, isLeagueGame) {
   }
 
   const playerCount = isLeagueGame ? 8 : 4;
-  return effectiveRandomGamePlayerNames.slice(0, playerCount).map((playerName, playerIndex) =>
-    generateRandomGame(playerName, playerIndex)
-  );
+  return effectiveRandomGamePlayerNames.slice(0, playerCount).map((playerName, playerIndex) => {
+    const firstFramePins = imageIndex === 0 && playerIndex < 4
+      ? playerIndex === 0 ? 9 : 10
+      : undefined;
+    return generateRandomGame(playerName, playerIndex, firstFramePins);
+  });
 }
 
 function normalizePlayerName(name) {
@@ -584,24 +591,28 @@ async function seedBootstrapData() {
       playersByName.set(normalizedName, player);
     }
 
-    await prisma.bowlingScore.createMany({
-      data: gamesForImage.map((game, gameOffset) => ({
-        storedImageId: storedImage.id,
-        playerId: playersByName.get(normalizePlayerLookupName(game.playerName))?.id,
-        teamId:
-          isLeagueGame && opponentTeam
-            ? gameOffset < 4
-              ? team?.id
-              : opponentTeam.id
-            : team?.id,
-        gameIndex: game.gameIndex,
-        playerName: game.playerName,
-        totalScore: game.totalScore,
-        frames: game.frames,
-        tenthFrame: game.tenthFrame,
-        isEstimate: false,
-        provider: 'bootstrap-script'
-      }))
+    await prisma.$transaction(async (tx) => {
+      await lockLeagueGameSource(tx, storedImage.id);
+      await tx.bowlingScore.createMany({
+        data: gamesForImage.map((game, gameOffset) => ({
+          storedImageId: storedImage.id,
+          playerId: playersByName.get(normalizePlayerLookupName(game.playerName))?.id,
+          teamId:
+            isLeagueGame && opponentTeam
+              ? gameOffset < 4
+                ? team?.id
+                : opponentTeam.id
+              : team?.id,
+          gameIndex: game.gameIndex,
+          playerName: game.playerName,
+          totalScore: game.totalScore,
+          frames: game.frames,
+          tenthFrame: game.tenthFrame,
+          isEstimate: false,
+          provider: 'bootstrap-script'
+        }))
+      });
+      await syncBeerFrames(tx, storedImage.id);
     });
   }
 

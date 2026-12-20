@@ -43,6 +43,7 @@
     "test:e2e:fullstack": "cross-env NODE_OPTIONS= VSCODE_INSPECTOR_OPTIONS= node scripts/run-fullstack-e2e.mjs",
     "test:e2e:headed": "playwright test --headed",
     "bootstrap:session": "cross-env NODE_OPTIONS= node scripts/bootstrap-dev-session.cjs",
+    "beer-frames:rebuild": "tsx scripts/rebuild-beer-frames.ts",
     "league-results:audit": "tsx scripts/audit-league-game-results.ts",
     "league-results:rebuild": "tsx scripts/rebuild-league-game-results.ts",
     "queue:worker": "tsx src/server/workers/index.ts",
