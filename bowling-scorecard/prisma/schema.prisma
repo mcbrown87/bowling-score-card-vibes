@@ -32,6 +32,7 @@ model User {
   role           UserRole  @default(USER)
   activeTenantId String?
   emailVerified  DateTime? @db.Timestamptz(3)
+  lastLoginAt    DateTime? @db.Timestamptz(3)
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
 

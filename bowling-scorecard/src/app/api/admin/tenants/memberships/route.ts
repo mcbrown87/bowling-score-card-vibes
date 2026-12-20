@@ -75,6 +75,7 @@ const getTenantsPayload = async () => {
               id: true,
               email: true,
               name: true,
+              lastLoginAt: true,
               activeTenantId: true
             }
           }
@@ -102,6 +103,7 @@ const getTenantsPayload = async () => {
       email: membership.user.email,
       name: membership.user.name,
       role: membership.role,
+      lastLoginAt: membership.user.lastLoginAt?.toISOString() ?? null,
       isActiveTenant: membership.user.activeTenantId === tenant.id
     }))
   }));

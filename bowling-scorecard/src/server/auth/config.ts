@@ -109,6 +109,16 @@ export const authConfig: NextAuthOptions = {
     }
   },
   events: {
+    async signIn({ user }) {
+      const signedInAt = new Date();
+      await prisma.user.updateMany({
+        where: {
+          id: user.id,
+          OR: [{ lastLoginAt: null }, { lastLoginAt: { lt: signedInAt } }]
+        },
+        data: { lastLoginAt: signedInAt }
+      });
+    },
     async createUser({ user }) {
       if (user.email) {
         await ensurePersonalTenantForUser(prisma, {

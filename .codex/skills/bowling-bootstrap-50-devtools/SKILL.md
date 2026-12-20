@@ -81,6 +81,7 @@ Password: devpassword123
 - Random team mode seeds one disabled roster-player status per team by default so the Teams tab can exercise persisted roster status. Override the count with `BOOTSTRAP_DISABLED_ROSTER_PLAYER_COUNT` or `--disabled-roster-player-count`.
 - The bootstrap user is expected to be an admin. If `/admin` is forbidden, run this from `bowling-scorecard`:
 - The bootstrap script also creates 9 ordinary users by default so admin tenancy flows can add existing users. Override with `BOOTSTRAP_EXTRA_USER_COUNT`, `BOOTSTRAP_EXTRA_USER_PASSWORD`, `BOOTSTRAP_EXTRA_USER_EMAIL_PREFIX`, or `BOOTSTRAP_EXTRA_USER_EMAIL_DOMAIN`.
+- New even-numbered bootstrap users receive a sample last sign-in timestamp. New odd-numbered users start without one. Reseeding preserves existing sign-in history.
 - Additional users use the same password as the bootstrap admin unless `BOOTSTRAP_EXTRA_USER_PASSWORD` is set.
 
 ```text

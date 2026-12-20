@@ -7,11 +7,18 @@ import { CheckCircle2, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 
 import { TenantInviteControls } from './TenantInviteControls';
 
+const loginDateFormat = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC'
+});
+
 type TenantMember = {
   userId: string;
   email: string;
   name: string | null;
   role: 'OWNER' | 'MEMBER';
+  lastLoginAt: string | null;
   isActiveTenant: boolean;
 };
 
@@ -617,6 +624,13 @@ export function AdminConsole({
                         <p className={styles.metadata}>
                           {member.role === 'OWNER' ? 'Owner' : 'Read-only member'}
                           {member.isActiveTenant && <span className={styles.active}> · Active</span>}
+                        </p>
+                        <p className={styles.metadata}>
+                          Last signed in: {member.lastLoginAt ? (
+                            <time dateTime={member.lastLoginAt}>
+                              {loginDateFormat.format(new Date(member.lastLoginAt))} UTC
+                            </time>
+                          ) : 'No record'}
                         </p>
                       </div>
                       <details>

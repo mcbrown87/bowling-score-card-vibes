@@ -110,6 +110,7 @@ const tenantListRecord = {
         id: 'user-1',
         email: 'owner@example.com',
         name: 'Owner User',
+        lastLoginAt: new Date('2026-07-19T12:00:00.000Z'),
         activeTenantId: 'tenant-1'
       }
     }
@@ -152,7 +153,9 @@ describe('/api/admin/tenants/memberships', () => {
       expect.objectContaining({
         success: true,
         tenant: { id: 'tenant-2', name: 'Sunday Mixed' },
-        tenants: expect.any(Array),
+        tenants: [expect.objectContaining({
+          members: [expect.objectContaining({ lastLoginAt: '2026-07-19T12:00:00.000Z' })]
+        })],
         users: expect.any(Array)
       })
     );

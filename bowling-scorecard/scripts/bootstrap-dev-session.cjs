@@ -454,7 +454,8 @@ async function seedBootstrapData() {
         email: `${bootstrapExtraUserEmailPrefix}${sequence}@${bootstrapExtraUserEmailDomain}`,
         name: `Bootstrap User ${sequence}`,
         passwordHash: extraUserPasswordHash,
-        role: 'USER'
+        role: 'USER',
+        lastLoginAt: index % 2 === 0 ? new Date(Date.UTC(2026, 0, 1, 12, index)) : null
       }
     });
 
