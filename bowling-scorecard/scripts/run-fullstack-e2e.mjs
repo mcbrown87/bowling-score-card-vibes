@@ -7,11 +7,12 @@ import { GenericContainer, Wait } from 'testcontainers';
 const storageAccessKey = 'rustfsadmin';
 const storageSecretKey = 'rustfsadmin';
 const storageBucket = 'bowling-scorecards-e2e';
+const port = process.env.BOWLING_PLAYWRIGHT_PORT ?? '3100';
 
 const containers = [];
 
 try {
-  const [postgres, redis, storage] = await Promise.all([
+  const services = await Promise.allSettled([
     new PostgreSqlContainer('postgres:16-alpine')
       .withDatabase('bowling_scorecard_e2e')
       .withUsername('postgres')
@@ -27,7 +28,13 @@ try {
       .withWaitStrategy(Wait.forListeningPorts())
       .start()
   ]);
-  containers.push(storage, redis, postgres);
+  for (const service of services) {
+    if (service.status === 'fulfilled') containers.push(service.value);
+  }
+  const [postgres, redis, storage] = services.map((service) => {
+    if (service.status === 'rejected') throw service.reason;
+    return service.value;
+  });
 
   const storageEndpoint = `http://${storage.getHost()}:${storage.getMappedPort(9000)}`;
   const testEnvironment = {
@@ -43,7 +50,7 @@ try {
     STORAGE_USE_SSL: 'false',
     DEFAULT_PROVIDER: 'stub',
     NEXTAUTH_SECRET: 'fullstack-e2e-secret-not-for-production',
-    NEXTAUTH_URL: 'http://127.0.0.1:3100',
+    NEXTAUTH_URL: `http://127.0.0.1:${port}`,
     GOOGLE_CLIENT_ID: '',
     GOOGLE_CLIENT_SECRET: '',
     PLAYWRIGHT_FULLSTACK: 'true'

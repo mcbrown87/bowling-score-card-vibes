@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 3000;
+const port = Number(process.env.BOWLING_PLAYWRIGHT_PORT ?? 3000);
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
@@ -27,7 +27,7 @@ export default defineConfig({
   webServer: {
     command: `ENABLE_E2E_TEST_PAGES=true npm run dev -- --hostname 127.0.0.1 --port ${port}`,
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !process.env.BOWLING_PLAYWRIGHT_PORT,
     timeout: 120_000
   }
 });

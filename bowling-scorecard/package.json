@@ -35,6 +35,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "check:commit": "node scripts/check-commit.mjs",
     "test": "jest",
     "test:integration": "cross-env NODE_OPTIONS= VSCODE_INSPECTOR_OPTIONS= jest --config jest.integration.config.mjs --runInBand",
     "test:coverage": "cross-env NODE_OPTIONS= VSCODE_INSPECTOR_OPTIONS= jest --runInBand --coverage --coverageProvider=v8 --coverageReporters=text --coverageReporters=text-summary --coverageReporters=html",

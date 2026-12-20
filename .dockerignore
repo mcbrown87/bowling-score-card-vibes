@@ -22,6 +22,8 @@ bowling-scorecard/dist
 bowling-scorecard/out
 bowling-scorecard/.eslintcache
 bowling-scorecard/.tsbuildinfo
+bowling-scorecard/coverage
+bowling-scorecard/output/playwright
 
 # Backend not part of frontend deploy
 backend
