@@ -30,8 +30,8 @@ test('admin invite creates a read-only tenant member and can only be used once',
     await expect(page).toHaveURL('/');
     await page.goto('/admin');
     const tenantPicker = page.getByRole('combobox', { name: 'Selected tenant' });
-    const tenantOption = tenantPicker.getByRole('option', { name: /^Invite Test Tenant ·/ });
-    await tenantPicker.selectOption({ label: await tenantOption.innerText() });
+    await tenantPicker.click();
+    await page.getByRole('option', { name: /^Invite Test Tenant ·/ }).click();
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate(() => navigator.clipboard.writeText('previous clipboard content'));
     await page.evaluate(() => {

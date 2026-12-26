@@ -53,6 +53,11 @@ const tenantTwo = {
 const renderAdminConsole = (initialTenants = [tenantOne, tenantTwo]) =>
   render(<AdminConsole {...baseProps} initialTenants={initialTenants} />);
 
+function chooseOption(trigger: HTMLElement, name: string | RegExp) {
+  if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('option', { name }));
+}
+
 describe('AdminConsole tenancy management', () => {
   beforeEach(() => {
     global.fetch = jest.fn();
@@ -66,11 +71,13 @@ describe('AdminConsole tenancy management', () => {
     renderAdminConsole([tenantTwo, tenantOne]);
 
     const picker = screen.getByRole('combobox', { name: 'Selected tenant' });
-    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    fireEvent.click(picker);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'League Night · 3 images · 1 member',
       'Sunday Mixed · 0 images · 1 member'
     ]);
-    expect(picker).toHaveValue('tenant-1');
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    expect(picker).toHaveTextContent('League Night');
     expect(screen.getByText('Owner User')).toBeVisible();
     const localDateFormat = new Intl.DateTimeFormat(undefined, {
       year: 'numeric',
@@ -88,7 +95,7 @@ describe('AdminConsole tenancy management', () => {
     }
     expect(screen.queryByLabelText('Tenancy role for member@example.com')).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
+    chooseOption(screen.getByLabelText('Selected tenant'), /Sunday Mixed/);
 
     expect(screen.getByText('Member User')).toBeVisible();
     expect(screen.getByText('Last active: No record')).toBeVisible();
@@ -135,7 +142,7 @@ describe('AdminConsole tenancy management', () => {
       })
     );
     expect(await screen.findByText('No users have access to this tenant.')).toBeVisible();
-    expect(screen.getByLabelText('Selected tenant')).toHaveValue('tenant-3');
+    expect(screen.getByLabelText('Selected tenant')).toHaveTextContent(updatedTenants[1].name);
   });
 
   it('adds an existing user to the selected tenant', async () => {
@@ -202,7 +209,7 @@ describe('AdminConsole tenancy management', () => {
     });
 
     renderAdminConsole();
-    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
+    chooseOption(screen.getByLabelText('Selected tenant'), /Sunday Mixed/);
     fireEvent.click(screen.getByLabelText('Actions for member@example.com'));
     fireEvent.click(
       screen.getByRole('button', {
@@ -258,7 +265,7 @@ describe('AdminConsole tenancy management', () => {
       })
     );
     expect(await screen.findByText('Renamed tenant to Renamed League.')).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Selected tenant' })).toHaveDisplayValue(/Renamed League/);
+    expect(screen.getByRole('combobox', { name: 'Selected tenant' })).toHaveTextContent(/Renamed League/);
   });
 
   it('shows the backend message when adding a user that does not exist', async () => {
@@ -308,12 +315,10 @@ describe('AdminConsole tenancy management', () => {
     });
 
     renderAdminConsole();
-    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
+    chooseOption(screen.getByLabelText('Selected tenant'), /Sunday Mixed/);
 
     fireEvent.click(screen.getByLabelText('Actions for member@example.com'));
-    fireEvent.change(screen.getByLabelText('Tenancy role for member@example.com'), {
-      target: { value: 'OWNER' }
-    });
+    chooseOption(screen.getByLabelText('Tenancy role for member@example.com'), 'Owner');
 
     await waitFor(() =>
       expect(global.fetch).toHaveBeenCalledWith('/api/admin/tenants/memberships', {
@@ -341,7 +346,7 @@ describe('AdminConsole tenancy management', () => {
     });
 
     renderAdminConsole();
-    fireEvent.change(screen.getByLabelText('Selected tenant'), { target: { value: 'tenant-2' } });
+    chooseOption(screen.getByLabelText('Selected tenant'), /Sunday Mixed/);
 
     fireEvent.click(screen.getByLabelText('Actions for member@example.com'));
     const memberPanel = screen.getByText('Member User').closest('li');

@@ -1,5 +1,6 @@
 'use client';
 
+import { SelectField, SelectOption } from './SelectField';
 import styles from './AdminConsole.module.css';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -409,25 +410,25 @@ export function AdminConsole({
         </div>
         <label style={labelStyle}>
           Selected tenant
-          <select
+          <SelectField
             style={inputStyle}
             value={selectedTenant?.id ?? ''}
-            onChange={(event) => {
-              setTenantId(event.target.value);
+            onValueChange={(value) => {
+              setTenantId(value);
               setTenantUserEmail('');
               setTenantRole('MEMBER');
               setMessage(null);
             }}
             disabled={tenants.length === 0}
+            placeholder="No tenants yet"
           >
-            {tenants.length === 0 && <option value="">No tenants yet</option>}
             {sortedTenants.map((tenant) => (
-              <option key={tenant.id} value={tenant.id}>
+              <SelectOption key={tenant.id} value={tenant.id}>
                 {tenant.name} · {tenant.imageCount} {tenant.imageCount === 1 ? 'image' : 'images'} ·{' '}
                 {tenant.members.length} {tenant.members.length === 1 ? 'member' : 'members'}
-              </option>
+              </SelectOption>
             ))}
-          </select>
+          </SelectField>
         </label>
         <details>
           <summary>New tenant</summary>
@@ -561,14 +562,14 @@ export function AdminConsole({
                 </label>
                 <label style={labelStyle}>
                   Role
-                  <select
+                  <SelectField
                     value={tenantRole}
-                    onChange={(event) => setTenantRole(event.target.value as TenantMember['role'])}
+                    onValueChange={(value) => setTenantRole(value as TenantMember['role'])}
                     style={inputStyle}
                   >
-                    <option value="MEMBER">Read-only member</option>
-                    <option value="OWNER">Owner</option>
-                  </select>
+                    <SelectOption value="MEMBER">Read-only member</SelectOption>
+                    <SelectOption value="OWNER">Owner</SelectOption>
+                  </SelectField>
                 </label>
               </div>
               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '16px' }}>
@@ -651,18 +652,18 @@ export function AdminConsole({
                         <div className={styles.memberRow}>
                           <label style={labelStyle}>
                             Tenancy role
-                            <select
+                            <SelectField
                               value={member.role}
-                              onChange={(event) =>
-                                void updateTenantMemberRole(member, event.target.value as TenantMember['role'])
+                              onValueChange={(value) =>
+                                void updateTenantMemberRole(member, value as TenantMember['role'])
                               }
                               disabled={isMutating}
                               style={inputStyle}
                               aria-label={`Tenancy role for ${member.email}`}
                             >
-                              <option value="MEMBER">Read-only member</option>
-                              <option value="OWNER">Owner</option>
-                            </select>
+                              <SelectOption value="MEMBER">Read-only member</SelectOption>
+                              <SelectOption value="OWNER">Owner</SelectOption>
+                            </SelectField>
                           </label>
                           {!member.isActiveTenant && (
                             <button

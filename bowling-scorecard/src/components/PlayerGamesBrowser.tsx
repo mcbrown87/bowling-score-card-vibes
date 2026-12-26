@@ -1,5 +1,6 @@
 'use client';
 
+import { SelectField, SelectOption } from './SelectField';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1610,24 +1611,23 @@ export function PlayerGamesBrowser({
       <label htmlFor="player-select" style={{ ...hintTextStyles, display: 'block', marginBottom: '6px' }}>
         {copy.mobileChooseLabel}
       </label>
-      <select
+      <SelectField
         id="player-select"
         style={dropdownStyles}
         value={selectedPlayerKey ?? ''}
-        onChange={(e) => {
-          const next = e.target.value;
+        onValueChange={(next) => {
           const target = players.find((p) => p.playerKey === next);
           setSelectedPlayerKey(next);
           setSelectedGameKey(target ? getNewestPlayerGame(target.games)?.key ?? null : null);
         }}
       >
         {players.map((player) => (
-          <option key={player.playerKey} value={player.playerKey}>
+          <SelectOption key={player.playerKey} value={player.playerKey}>
             {player.playerName} ({player.games.length})
             {mode === 'players' && player.beerFramesOwed > 0 && ` · ${formatBeerFramesOwed(player.beerFramesOwed)}`}
-          </option>
+          </SelectOption>
         ))}
-      </select>
+      </SelectField>
     </div>
   ) : null;
 
@@ -1751,18 +1751,18 @@ export function PlayerGamesBrowser({
                   <label htmlFor="game-limit-select" style={hintTextStyles}>
                     {mode === 'teams' ? 'Scorecards shown' : 'Games shown'}
                   </label>
-                  <select
+                  <SelectField
                     id="game-limit-select"
                     style={compactDropdownStyles}
-                    value={gameLimit}
-                    onChange={(event) => setGameLimit(Number(event.target.value))}
+                    value={String(gameLimit)}
+                    onValueChange={(value) => setGameLimit(Number(value))}
                   >
                     {gameLimitOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
+                      <SelectOption key={option.value} value={String(option.value)}>
                         {option.label}
-                      </option>
+                      </SelectOption>
                     ))}
-                  </select>
+                  </SelectField>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
@@ -1963,15 +1963,15 @@ export function PlayerGamesBrowser({
                   <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
                     <label htmlFor="timeline-metric-select" style={{ ...hintTextStyles, display: 'flex', alignItems: 'center', gap: '8px' }}>
                       Timeline metric
-                      <select
+                      <SelectField
                         id="timeline-metric-select"
                         style={compactDropdownStyles}
                         value={timelineMetricKey}
-                        onChange={(event) => setTimelineMetricKey(event.target.value as TimelineMetricKey)}
+                        onValueChange={(value) => setTimelineMetricKey(value as TimelineMetricKey)}
                       >
                         {Object.entries(activeTimelineMetrics)
-                          .map(([key, definition]) => <option key={key} value={key}>{definition.label}</option>)}
-                      </select>
+                          .map(([key, definition]) => <SelectOption key={key} value={key}>{definition.label}</SelectOption>)}
+                      </SelectField>
                     </label>
                   </div>
                   {timelineMetricKey === 'beerFrames' && (

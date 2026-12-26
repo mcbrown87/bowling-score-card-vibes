@@ -264,6 +264,11 @@ afterEach(() => {
   window.matchMedia = originalMatchMedia;
 });
 
+function chooseOption(trigger: HTMLElement, name: string | RegExp) {
+  if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('option', { name }));
+}
+
 describe('PlayerGamesBrowser', () => {
   it('renders a player heatmap on the selected scorecard', async () => {
     render(<PlayerGamesBrowser />);
@@ -354,7 +359,7 @@ describe('PlayerGamesBrowser', () => {
     expect(screen.getAllByText('Best: 326')).toHaveLength(2);
     expect(screen.getByText('Average: 298')).toBeVisible();
     expect(screen.getByText('Splits: 0/0 (N/A)')).toBeVisible();
-    expect(screen.getByLabelText('Timeline metric')).toHaveValue('score');
+    expect(screen.getByLabelText('Timeline metric')).toHaveTextContent('Score');
 
     const roster = screen.getByRole('table', { name: 'Team roster' });
     expect(within(roster).getByText('Alice')).toBeVisible();
@@ -374,7 +379,7 @@ describe('PlayerGamesBrowser', () => {
     expect(within(roster).getByRole('row', { name: /Alice 2 160 170/i })).toBeVisible();
     expect(within(roster).getByText('Charlie')).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText('Scorecards shown'), { target: { value: '1' } });
+    chooseOption(screen.getByLabelText('Scorecards shown'), 'Last game');
 
     await waitFor(() => {
       expect(within(roster).getByRole('row', { name: /Alice 1 170 170/i })).toBeVisible();
@@ -436,18 +441,18 @@ describe('PlayerGamesBrowser', () => {
     expect(screen.queryByText('Lineup spot performance')).not.toBeInTheDocument();
     expect(screen.queryByText('Slot strength')).not.toBeInTheDocument();
 
-    fireEvent.change(metricSelect, { target: { value: 'strikePercentage' } });
+    chooseOption(metricSelect, 'Strike percentage');
     expect(screen.getByRole('img', { name: 'Strike percentage over time' })).toBeVisible();
     expect(screen.getByText('3-game strike percentage average')).toBeVisible();
 
-    fireEvent.change(metricSelect, { target: { value: 'openFrames' } });
+    chooseOption(metricSelect, 'Open frames per player');
     expect(screen.getByRole('img', { name: 'Open frames per player over time' })).toBeVisible();
     expect(screen.getByText('3-game open frames per player average')).toBeVisible();
 
-    fireEvent.change(metricSelect, { target: { value: 'splitCount' } });
+    chooseOption(metricSelect, 'Splits per player');
     expect(screen.getByRole('img', { name: 'Splits per player over time' })).toBeVisible();
 
-    fireEvent.change(metricSelect, { target: { value: 'longestStrikeRun' } });
+    chooseOption(metricSelect, 'Longest player strike run');
     expect(screen.getByRole('img', { name: 'Longest player strike run over time' })).toBeVisible();
   });
 
@@ -482,7 +487,7 @@ describe('PlayerGamesBrowser', () => {
 
     await screen.findByText(/Viewing Alice/);
 
-    fireEvent.change(screen.getByLabelText('Games shown'), { target: { value: '1' } });
+    chooseOption(screen.getByLabelText('Games shown'), 'Last game');
 
     await waitFor(() => expect(screen.getByText('Showing: 1 of 2')).toBeVisible());
     expect(screen.getByText(/Viewing Alice — score 145/)).toBeVisible();
@@ -511,9 +516,7 @@ describe('PlayerGamesBrowser', () => {
     render(<PlayerGamesBrowser />);
 
     await screen.findByText(/Viewing Alice/);
-    fireEvent.change(screen.getByLabelText('Timeline metric'), {
-      target: { value: 'strikePercentage' }
-    });
+    chooseOption(screen.getByLabelText('Timeline metric'), 'Strike percentage');
 
     expect(screen.getByRole('img', { name: 'Strike percentage over time' })).toBeVisible();
     expect(screen.getByText('3-game strike percentage average')).toBeVisible();
@@ -548,9 +551,7 @@ describe('PlayerGamesBrowser', () => {
     render(<PlayerGamesBrowser />);
 
     await screen.findByText(/Viewing Alice/);
-    fireEvent.change(screen.getByLabelText('Timeline metric'), {
-      target: { value: 'spareConversionPercentage' }
-    });
+    chooseOption(screen.getByLabelText('Timeline metric'), 'Spare conversion');
 
     expect(screen.getByText('N/A')).toBeVisible();
     expect(screen.getByText('perfect.jpg • Spare conversion N/A')).toBeInTheDocument();
@@ -585,15 +586,11 @@ describe('PlayerGamesBrowser', () => {
     render(<PlayerGamesBrowser />);
 
     expect(await screen.findByText('Splits: 1/2 (50.0%)')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Timeline metric'), {
-      target: { value: 'splitConversionPercentage' }
-    });
+    chooseOption(screen.getByLabelText('Timeline metric'), 'Split conversion');
     expect(screen.getByRole('img', { name: 'Split conversion over time' })).toBeVisible();
     expect(screen.getByText('alice-1.jpg • Split conversion 100.0% • 3-game avg 100.0% • std dev 0.0 pp')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Timeline metric'), {
-      target: { value: 'splitCount' }
-    });
+    chooseOption(screen.getByLabelText('Timeline metric'), 'Number of splits');
     expect(screen.getByRole('img', { name: 'Number of splits over time' })).toBeVisible();
     expect(screen.getByText('alice-1.jpg • Splits 1 • 3-game avg 1.0 • std dev 0.0')).toBeInTheDocument();
   });
@@ -603,7 +600,7 @@ describe('PlayerGamesBrowser', () => {
 
     await screen.findByText(/Viewing Alice/);
 
-    fireEvent.change(screen.getByLabelText('Games shown'), { target: { value: '1' } });
+    chooseOption(screen.getByLabelText('Games shown'), 'Last game');
 
     await waitFor(() =>
       expect(
@@ -742,7 +739,7 @@ describe('PlayerGamesBrowser', () => {
     expect(mockedLoadStoredImages).toHaveBeenNthCalledWith(2, 2, 50, expect.any(AbortSignal));
     expect(await screen.findByText('2 players · 4 games')).toBeVisible();
     expect(screen.getByRole('button', { name: /Alice 3 games/i })).toBeVisible();
-    expect(screen.getByLabelText('Games shown')).toHaveValue('0');
+    expect(screen.getByLabelText('Games shown')).toHaveTextContent('All games');
     expect(screen.getByText('Showing: 3')).toBeVisible();
   });
 
@@ -860,18 +857,18 @@ describe('PlayerGamesBrowser', () => {
     const { unmount } = render(<PlayerGamesBrowser />);
     await screen.findByText(/Viewing Alice/);
     expect(screen.getByText('Beer frames: 2')).toBeVisible();
-    fireEvent.change(screen.getByLabelText('Timeline metric'), { target: { value: 'beerFrames' } });
+    chooseOption(screen.getByLabelText('Timeline metric'), 'Beer frames');
 
     const chart = screen.getByRole('img', { name: 'Beer frames over time' });
     expect(within(chart).getByText(/alice-1\.jpg • Beer frames 2/)).toBeInTheDocument();
     expect(within(chart).getByText('alice-2.jpg • Beer frames N/A')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Games shown'), { target: { value: '1' } });
+    chooseOption(screen.getByLabelText('Games shown'), 'Last game');
     expect(screen.getByText('Beer frames: N/A')).toBeVisible();
 
     unmount();
     render(<PlayerGamesBrowser mode="teams" />);
-    fireEvent.change(await screen.findByLabelText('Timeline metric'), { target: { value: 'beerFrames' } });
+    chooseOption(await screen.findByLabelText('Timeline metric'), 'Beer frames');
 
     const teamChart = screen.getByRole('img', { name: 'Beer frames over time' });
     expect(within(teamChart).getByText(/alice-1\.jpg • Beer frames 3/)).toBeInTheDocument();
@@ -905,7 +902,7 @@ describe('PlayerGamesBrowser', () => {
     });
 
     render(<PlayerGamesBrowser mode="teams" />);
-    fireEvent.change(await screen.findByLabelText('Timeline metric'), { target: { value: 'beerFrames' } });
+    chooseOption(await screen.findByLabelText('Timeline metric'), 'Beer frames');
 
     const chart = screen.getByRole('img', { name: 'Beer frames over time' });
     expect(within(chart).getByText(new RegExp(`alice-1\\.jpg • Beer frames ${expected}\\b`))).toBeInTheDocument();
@@ -944,13 +941,13 @@ describe('PlayerGamesBrowser', () => {
     const card = await screen.findByRole('region', { name: 'Beer frames owed' });
     expect(within(card).getByText(/alice-1.jpg/)).toBeVisible();
     expect(within(card).getAllByRole('checkbox')).toHaveLength(1);
-    expect(screen.getByRole('option', { name: 'Alice (2) · 1 beer frame owed' })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Games shown'), { target: { value: '1' } });
+    expect(screen.getByRole('combobox', { name: 'Choose player' })).toHaveTextContent('Alice (2) · 1 beer frame owed');
+    chooseOption(screen.getByLabelText('Games shown'), 'Last game');
 
     fireEvent.click(within(card).getByRole('checkbox', { name: 'Beers bought for frame 3' }));
     await waitFor(() => expect(card).not.toBeInTheDocument());
     expect(recordBeerFramePurchase).toHaveBeenCalledWith('img-a1', frame);
-    expect(screen.getByRole('option', { name: 'Alice (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Choose player' })).toHaveTextContent('Alice (2)');
   });
 
   it('shows a frame trend preview on hover for hover-capable layouts', async () => {
