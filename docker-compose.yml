@@ -106,6 +106,15 @@ services:
       retries: 5
     volumes:
       - redis-data:/data
+  bull-board:
+    image: ghcr.io/felixmosh/bull-board:9
+    command: ['--redis', 'redis://redis:6379']
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:5051:3000'
+    depends_on:
+      redis:
+        condition: service_healthy
   pgadmin:
     image: dpage/pgadmin4:8
     restart: unless-stopped
