@@ -1,4 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
+import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Modal, useModalFocusReturn } from './Modal';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type {
@@ -924,6 +927,7 @@ export function StoredImagesPanel({
   const [correctionError, setCorrectionError] = useState<string | null>(null);
   const [teamError, setTeamError] = useState<string | null>(null);
   const [metaModalOpen, setMetaModalOpen] = useState(false);
+  const clearConfirmFocus = useModalFocusReturn();
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [imageAspectRatios, setImageAspectRatios] = useState<Record<string, number>>({});
   const pressTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -1740,85 +1744,92 @@ export function StoredImagesPanel({
       )}
 
       {metaModalOpen && activeImage && (
-        <div style={modalOverlayStyles} role="dialog" aria-modal="true">
-          <div style={modalCardStyles}>
-            <h3 style={modalTitleStyles}>
-              {activeImage.originalFileName ?? 'Image details'}
-            </h3>
+        <Modal onClose={() => setMetaModalOpen(false)} overlayStyle={modalOverlayStyles} style={modalCardStyles}>
+          <Dialog.Title asChild>
+            <h3 style={modalTitleStyles}>{activeImage.originalFileName ?? 'Image details'}</h3>
+          </Dialog.Title>
+          <Dialog.Description asChild>
             <div style={{ ...metaStyles, marginBottom: '16px' }}>
               <div>Uploaded {formatDate(activeImage.createdAt)}</div>
               {activeImageFileSize && <div>{activeImageFileSize}</div>}
               {activeImage.contentType && <div>{activeImage.contentType}</div>}
             </div>
-            {canEdit && onDeleteImage && (
-              <div style={{ marginBottom: '12px' }}>
-                <button
-                  type="button"
-                  style={
-                    isDeletingActiveImage || isSavingCorrection
-                      ? primaryActionButtonDisabledStyles
-                      : primaryActionButtonStyles
-                  }
-                  disabled={isDeletingActiveImage || isSavingCorrection}
-                  onClick={() => {
-                    if (!isDeletingActiveImage && !isSavingCorrection) {
-                      onDeleteImage(activeImage.id);
-                      setMetaModalOpen(false);
-                    }
-                  }}
-                >
-                  {isDeletingActiveImage ? 'Deleting…' : 'Delete image'}
-                </button>
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" style={closeButtonStyles} onClick={() => setMetaModalOpen(false)}>
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {clearConfirmOpen && activeImage && (
-        <div style={modalOverlayStyles} role="dialog" aria-modal="true">
-          <div style={modalCardStyles}>
-            <h3 style={modalTitleStyles}>Remove score estimate?</h3>
-            <p style={{ ...metaStyles, marginBottom: '16px' }}>
-              This deletes the current AI estimate for this scorecard. You can rescan the image
-              whenever you need a new estimate.
-            </p>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: '12px',
-                flexWrap: 'wrap'
-              }}
-            >
-              <button
-                type="button"
-                style={closeButtonStyles}
-                onClick={handleCancelClear}
-                disabled={isClearingActiveImage}
-              >
-                Keep estimate
-              </button>
+          </Dialog.Description>
+          {canEdit && onDeleteImage && (
+            <div style={{ marginBottom: '12px' }}>
               <button
                 type="button"
                 style={
-                  isClearingActiveImage
+                  isDeletingActiveImage || isSavingCorrection
                     ? primaryActionButtonDisabledStyles
                     : primaryActionButtonStyles
                 }
-                onClick={handleConfirmClear}
-                disabled={isClearingActiveImage}
+                disabled={isDeletingActiveImage || isSavingCorrection}
+                onClick={() => {
+                  if (!isDeletingActiveImage && !isSavingCorrection) {
+                    onDeleteImage(activeImage.id);
+                    setMetaModalOpen(false);
+                  }
+                }}
               >
-                {isClearingActiveImage ? 'Removing…' : 'Remove estimate'}
+                {isDeletingActiveImage ? 'Deleting…' : 'Delete image'}
               </button>
             </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="button" style={closeButtonStyles} onClick={() => setMetaModalOpen(false)}>
+              Close
+            </button>
           </div>
-        </div>
+        </Modal>
+      )}
+
+      {clearConfirmOpen && activeImage && (
+        <AlertDialog.Root open onOpenChange={(open) => { if (!open) handleCancelClear(); }}>
+          <AlertDialog.Portal>
+            <AlertDialog.Overlay style={modalOverlayStyles}>
+              <AlertDialog.Content
+                {...clearConfirmFocus}
+                style={modalCardStyles}
+                onEscapeKeyDown={(event) => { if (isClearingActiveImage) event.preventDefault(); }}
+              >
+                <AlertDialog.Title asChild>
+                  <h3 style={modalTitleStyles}>Remove score estimate?</h3>
+                </AlertDialog.Title>
+                <AlertDialog.Description style={{ ...metaStyles, marginBottom: '16px' }}>
+                  This deletes the current AI estimate for this scorecard. You can rescan the image
+                  whenever you need a new estimate.
+                </AlertDialog.Description>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: '12px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <AlertDialog.Cancel asChild>
+                    <button type="button" style={closeButtonStyles} disabled={isClearingActiveImage}>
+                      Keep estimate
+                    </button>
+                  </AlertDialog.Cancel>
+                  <button
+                    type="button"
+                    style={
+                      isClearingActiveImage
+                        ? primaryActionButtonDisabledStyles
+                        : primaryActionButtonStyles
+                    }
+                    onClick={handleConfirmClear}
+                    disabled={isClearingActiveImage}
+                  >
+                    {isClearingActiveImage ? 'Removing…' : 'Remove estimate'}
+                  </button>
+                </div>
+              </AlertDialog.Content>
+            </AlertDialog.Overlay>
+          </AlertDialog.Portal>
+        </AlertDialog.Root>
       )}
     </section>
   );

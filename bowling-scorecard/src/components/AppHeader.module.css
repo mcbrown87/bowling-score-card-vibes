@@ -141,7 +141,4 @@
     display: flex;
   }
 
-  :global(body):has(.drawerOverlay) {
-    overflow: hidden;
-  }
 }

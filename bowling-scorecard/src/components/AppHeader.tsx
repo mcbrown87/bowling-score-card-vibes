@@ -1,5 +1,6 @@
 'use client';
 
+import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -116,6 +117,16 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
     setDrawerOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    if (!drawerOpen || typeof window.matchMedia !== 'function') return;
+    const desktop = window.matchMedia('(min-width: 641px)');
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setDrawerOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [drawerOpen]);
+
   const isHome = pathname === '/';
   const isLibrary = pathname?.startsWith('/library');
   const isPlayers = pathname?.startsWith('/players');
@@ -129,7 +140,7 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
     { href: '/teams', label: 'Teams', Icon: Trophy, active: Boolean(isTeams) }
   ];
   return (
-    <>
+    <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
       <header className={styles.header}>
         <div className={styles.topRow}>
           <span className={styles.title}>Bowling Scorecard</span>
@@ -160,49 +171,35 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
                 Admin
               </Link>
             )}
-            <button
+            <Dialog.Trigger
               type="button"
-              onClick={() => setDrawerOpen(true)}
               className={`${styles.navItem} ${styles.mobileAccount}`}
               aria-label="Open account menu"
-              aria-expanded={drawerOpen}
               aria-current={isAdminRoute ? 'page' : undefined}
             >
               <CircleUser size={20} aria-hidden="true" />
               <span>Account</span>
-            </button>
+            </Dialog.Trigger>
           </div>
         </nav>
       </header>
 
-      {drawerOpen && (
-        <div
-          style={drawerOverlayStyles}
-          className={styles.drawerOverlay}
-          role="presentation"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <div
-            style={drawerPanelStyles}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Account menu"
-            onClick={(event) => event.stopPropagation()}
-          >
+      <Dialog.Portal>
+        <Dialog.Overlay style={drawerOverlayStyles} className={styles.drawerOverlay}>
+          <Dialog.Content style={drawerPanelStyles} aria-label="Account menu" aria-labelledby={undefined}>
             <div style={drawerHandleStyles} aria-hidden="true" />
             <div style={drawerHeaderStyles}>
               <div>
-                <h2 style={drawerTitleStyles}>Account</h2>
-                <p style={drawerUserStyles}>{userLabel}</p>
+                <Dialog.Title style={drawerTitleStyles}>Account</Dialog.Title>
+                <Dialog.Description style={drawerUserStyles}>{userLabel}</Dialog.Description>
               </div>
-              <button
+              <Dialog.Close
                 type="button"
                 style={drawerCloseStyles}
-                onClick={() => setDrawerOpen(false)}
                 aria-label="Close account menu"
               >
                 ×
-              </button>
+              </Dialog.Close>
             </div>
 
             {isAdmin && (
@@ -228,9 +225,9 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
             >
               <SignOutButton />
             </div>
-          </div>
-        </div>
-      )}
-    </>
+          </Dialog.Content>
+        </Dialog.Overlay>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

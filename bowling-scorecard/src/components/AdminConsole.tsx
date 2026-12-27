@@ -1,12 +1,11 @@
 'use client';
 
-import { SelectField, SelectOption } from './SelectField';
-import styles from './AdminConsole.module.css';
-
+import * as Accordion from '@radix-ui/react-accordion';
+import { CheckCircle2, ChevronDown, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Plus, RefreshCw, Trash2, UserPlus } from 'lucide-react';
-
+import { SelectField, SelectOption } from './SelectField';
 import { TenantInviteControls } from './TenantInviteControls';
+import styles from './AdminConsole.module.css';
 
 type TenantMember = {
   userId: string;
@@ -532,93 +531,113 @@ export function AdminConsole({
             {selectedTenantOwners.length === 0 && (
               <p className={styles.warning}>This tenant has no owner.</p>
             )}
-            <details>
-              <summary>Add existing user</summary>
-              <div
-                style={{
-                  display: 'grid',
-                  gap: '14px',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-                  marginTop: '12px'
-                }}
-              >
-                <label style={labelStyle}>
-                  Add existing user by email
-                  <input
-                    list="tenant-user-options"
-                    type="email"
-                    aria-label="Add existing user by email"
-                    value={tenantUserEmail}
-                    onChange={(event) => setTenantUserEmail(event.target.value)}
-                    style={inputStyle}
-                  />
-                  <datalist id="tenant-user-options">
-                    {availableTenantUsers.map((user) => (
-                      <option key={user.id} value={user.email}>
-                        {user.name ? `${user.name} (${user.email})` : user.email}
-                      </option>
-                    ))}
-                  </datalist>
-                </label>
-                <label style={labelStyle}>
-                  Role
-                  <SelectField
-                    value={tenantRole}
-                    onValueChange={(value) => setTenantRole(value as TenantMember['role'])}
-                    style={inputStyle}
+            <Accordion.Root type="single" collapsible className={styles.accordion}>
+              <Accordion.Item value="add-user" className={styles.accordionItem}>
+                <Accordion.Header asChild>
+                  <h4 className={styles.accordionHeading}>
+                    <Accordion.Trigger className={styles.accordionTrigger}>
+                      Add existing user
+                      <ChevronDown size={16} aria-hidden />
+                    </Accordion.Trigger>
+                  </h4>
+                </Accordion.Header>
+                <Accordion.Content className={styles.accordionContent}>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gap: '14px',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+                      marginTop: '12px'
+                    }}
                   >
-                    <SelectOption value="MEMBER">Read-only member</SelectOption>
-                    <SelectOption value="OWNER">Owner</SelectOption>
-                  </SelectField>
-                </label>
-              </div>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '16px' }}>
-                <button
-                  type="button"
-                  style={buttonStyle}
-                  onClick={saveTenantMembership}
-                  disabled={savingTenant}
-                >
-                  <UserPlus size={16} aria-hidden />
-                  {savingTenant ? 'Saving...' : 'Add user'}
-                </button>
-                {availableTenantUsers.length === 0 && (
-                  <span style={{ color: '#93c5fd', alignSelf: 'center' }}>
-                    Every existing user already has access to this tenant.
-                  </span>
-                )}
-              </div>
-              {availableTenantUsers.length > 0 && (
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    marginTop: '10px'
-                  }}
-                >
-                  {availableTenantUsers.slice(0, 6).map((user) => (
+                    <label style={labelStyle}>
+                      Add existing user by email
+                      <input
+                        list="tenant-user-options"
+                        type="email"
+                        aria-label="Add existing user by email"
+                        value={tenantUserEmail}
+                        onChange={(event) => setTenantUserEmail(event.target.value)}
+                        style={inputStyle}
+                      />
+                      <datalist id="tenant-user-options">
+                        {availableTenantUsers.map((user) => (
+                          <option key={user.id} value={user.email}>
+                            {user.name ? `${user.name} (${user.email})` : user.email}
+                          </option>
+                        ))}
+                      </datalist>
+                    </label>
+                    <label style={labelStyle}>
+                      Role
+                      <SelectField
+                        value={tenantRole}
+                        onValueChange={(value) => setTenantRole(value as TenantMember['role'])}
+                        style={inputStyle}
+                      >
+                        <SelectOption value="MEMBER">Read-only member</SelectOption>
+                        <SelectOption value="OWNER">Owner</SelectOption>
+                      </SelectField>
+                    </label>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '16px' }}>
                     <button
-                      key={user.id}
                       type="button"
-                      style={subtleButtonStyle}
-                      onClick={() => setTenantUserEmail(user.email)}
+                      style={buttonStyle}
+                      onClick={saveTenantMembership}
+                      disabled={savingTenant}
                     >
-                      {user.name ?? user.email}
+                      <UserPlus size={16} aria-hidden />
+                      {savingTenant ? 'Saving...' : 'Add user'}
                     </button>
-                  ))}
-                </div>
-              )}
-            </details>
-            <details>
-              <summary>Role guide</summary>
-              <p className={styles.metadata}>
-                <strong>Owner</strong> can upload, edit scores, manage teams, delete images, and manage roster state.
-              </p>
-              <p className={styles.metadata}>
-                <strong>Read-only member</strong> can browse shared images, players, teams, and scores.
-              </p>
-            </details>
+                    {availableTenantUsers.length === 0 && (
+                      <span style={{ color: '#93c5fd', alignSelf: 'center' }}>
+                        Every existing user already has access to this tenant.
+                      </span>
+                    )}
+                  </div>
+                  {availableTenantUsers.length > 0 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                        marginTop: '10px'
+                      }}
+                    >
+                      {availableTenantUsers.slice(0, 6).map((user) => (
+                        <button
+                          key={user.id}
+                          type="button"
+                          style={subtleButtonStyle}
+                          onClick={() => setTenantUserEmail(user.email)}
+                        >
+                          {user.name ?? user.email}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </Accordion.Content>
+              </Accordion.Item>
+              <Accordion.Item value="role-guide" className={styles.accordionItem}>
+                <Accordion.Header asChild>
+                  <h4 className={styles.accordionHeading}>
+                    <Accordion.Trigger className={styles.accordionTrigger}>
+                      Role guide
+                      <ChevronDown size={16} aria-hidden />
+                    </Accordion.Trigger>
+                  </h4>
+                </Accordion.Header>
+                <Accordion.Content className={styles.accordionContent}>
+                  <p className={styles.metadata}>
+                    <strong>Owner</strong> can upload, edit scores, manage teams, delete images, and manage roster state.
+                  </p>
+                  <p className={styles.metadata}>
+                    <strong>Read-only member</strong> can browse shared images, players, teams, and scores.
+                  </p>
+                </Accordion.Content>
+              </Accordion.Item>
+            </Accordion.Root>
             {selectedTenant.members.length === 0 ? (
               <p className={styles.metadata}>No users have access to this tenant.</p>
             ) : (

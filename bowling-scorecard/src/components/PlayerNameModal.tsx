@@ -1,3 +1,5 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import { Modal } from './Modal';
 import React, { useState } from 'react';
 
 interface PlayerNameModalProps {
@@ -77,34 +79,33 @@ export const PlayerNameModal: React.FC<PlayerNameModalProps> = ({ initialName, o
   const [name, setName] = useState(initialName);
 
   return (
-    <div style={overlayStyles}>
-      <div style={modalStyles} role="dialog" aria-modal="true" aria-label="Edit player name">
-        <div>
-          <div style={titleStyles}>Edit player name</div>
-          <p style={{ fontSize: '14px', color: '#93c5fd', marginTop: '4px' }}>
-            This name appears above the scorecard and in review summaries.
-          </p>
-        </div>
-        <input
-          type="text"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          style={inputStyles}
-          placeholder="Player name"
-        />
-        <div style={actionsRowStyles}>
-          <button type="button" style={secondaryButtonStyles} onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            style={primaryButtonStyles}
-            onClick={() => onSave(name.trim() || 'Player')}
-          >
-            Save
-          </button>
-        </div>
+    <Modal onClose={onCancel} overlayStyle={overlayStyles} style={modalStyles}>
+      <div>
+        <Dialog.Title style={titleStyles}>Edit player name</Dialog.Title>
+        <Dialog.Description style={{ fontSize: '14px', color: '#93c5fd', marginTop: '4px' }}>
+          This name appears above the scorecard and in review summaries.
+        </Dialog.Description>
       </div>
-    </div>
+      <input
+        type="text"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        style={inputStyles}
+        placeholder="Player name"
+        aria-label="Player name"
+      />
+      <div style={actionsRowStyles}>
+        <button type="button" style={secondaryButtonStyles} onClick={onCancel}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          style={primaryButtonStyles}
+          onClick={() => onSave(name.trim() || 'Player')}
+        >
+          Save
+        </button>
+      </div>
+    </Modal>
   );
 };

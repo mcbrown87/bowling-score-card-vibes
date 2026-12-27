@@ -175,7 +175,7 @@ describe('AdminConsole tenancy management', () => {
 
     renderAdminConsole([tenantOne]);
 
-    fireEvent.click(screen.getByText('Add existing user', { selector: 'summary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add existing user' }));
     fireEvent.click(screen.getByRole('button', { name: 'New Member' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add user' }));
 
@@ -279,7 +279,7 @@ describe('AdminConsole tenancy management', () => {
 
     renderAdminConsole([tenantOne]);
 
-    fireEvent.click(screen.getByText('Add existing user', { selector: 'summary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add existing user' }));
     fireEvent.change(screen.getByLabelText('Add existing user by email'), {
       target: { value: 'missing@example.com' }
     });

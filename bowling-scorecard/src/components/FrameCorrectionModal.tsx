@@ -1,3 +1,5 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import { Modal } from './Modal';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Game } from '../types/bowling';
 import { recalculateGame } from '../utils/recalculateGame';
@@ -576,156 +578,154 @@ export const FrameCorrectionModal: React.FC<FrameCorrectionModalProps> = ({
   );
 
   return (
-    <div style={overlayStyles}>
-      <div style={modalStyles} role="dialog" aria-modal="true" aria-label={`Correct ${frameLabel}`}>
-        <div>
-          <h2 style={titleStyles}>{frameLabel} Score Correction</h2>
-          <p style={subtitleStyles}>
-            Tap a roll cell, then use the keypad to enter pins like a lane score monitor.
-          </p>
-        </div>
+    <Modal onClose={onClose} overlayStyle={overlayStyles} style={modalStyles} locked={isSaving} label={`Correct ${frameLabel}`}>
+      <div>
+        <Dialog.Title style={titleStyles}>{frameLabel} Score Correction</Dialog.Title>
+        <Dialog.Description style={subtitleStyles}>
+          Tap a roll cell, then use the keypad to enter pins like a lane score monitor.
+        </Dialog.Description>
+      </div>
 
-        <div style={modalBodyStyle}>
-          <div style={frameBoardStyles}>
-            <div style={frameLabelStyles}>{frameLabel} Preview</div>
-            <div style={scorecardFrameStyles}>
-              <div style={rollLaneStyles}>
-                {displayedRolls.map((roll, index) => {
-                  const isActive = activeRoll === roll.key;
-                  const isLast = index === displayedRolls.length - 1;
+      <div style={modalBodyStyle}>
+        <div style={frameBoardStyles}>
+          <div style={frameLabelStyles}>{frameLabel} Preview</div>
+          <div style={scorecardFrameStyles}>
+            <div style={rollLaneStyles}>
+              {displayedRolls.map((roll, index) => {
+                const isActive = activeRoll === roll.key;
+                const isLast = index === displayedRolls.length - 1;
 
-                  return (
-                    <button
-                      key={roll.key}
-                      type="button"
-                      aria-label={roll.ariaLabel}
-                      aria-pressed={isActive}
-                      disabled={roll.disabled}
-                      onClick={() => {
-                        if (!roll.disabled) {
-                          setActiveRoll(roll.key);
-                        }
-                      }}
+                return (
+                  <button
+                    key={roll.key}
+                    type="button"
+                    aria-label={roll.ariaLabel}
+                    aria-pressed={isActive}
+                    disabled={roll.disabled}
+                    onClick={() => {
+                      if (!roll.disabled) {
+                        setActiveRoll(roll.key);
+                      }
+                    }}
+                    style={{
+                      ...rollCellBaseStyles,
+                      ...(isActive ? rollCellActiveStyles : {}),
+                      ...(roll.disabled ? rollCellDisabledStyles : {}),
+                      ...(isLast ? { borderRight: 'none' } : {})
+                    }}
+                  >
+                    <span style={rollNameStyles}>{roll.label}</span>
+                    <span
                       style={{
-                        ...rollCellBaseStyles,
-                        ...(isActive ? rollCellActiveStyles : {}),
-                        ...(roll.disabled ? rollCellDisabledStyles : {}),
-                        ...(isLast ? { borderRight: 'none' } : {})
+                        ...rollValueStyles,
+                        ...((roll.key === 'roll1' && roll1Split) ||
+                        (roll.key === 'roll2' && roll2Split)
+                          ? splitValueStyles
+                          : {})
                       }}
+                      aria-label={
+                        (roll.key === 'roll1' && roll1Split) ||
+                        (roll.key === 'roll2' && roll2Split)
+                          ? `${roll.value} split`
+                          : undefined
+                      }
                     >
-                      <span style={rollNameStyles}>{roll.label}</span>
-                      <span
-                        style={{
-                          ...rollValueStyles,
-                          ...((roll.key === 'roll1' && roll1Split) ||
-                          (roll.key === 'roll2' && roll2Split)
-                            ? splitValueStyles
-                            : {})
-                        }}
-                        aria-label={
-                          (roll.key === 'roll1' && roll1Split) ||
-                          (roll.key === 'roll2' && roll2Split)
-                            ? `${roll.value} split`
-                            : undefined
-                        }
-                      >
-                        {roll.value}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={totalBarStyles}>
-                <span style={totalLabelStyles}>Running Total</span>
-                <span style={totalValueStyles}>{previewFrameScore}</span>
-              </div>
+                      {roll.value}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div style={totalBarStyles}>
+              <span style={totalLabelStyles}>Running Total</span>
+              <span style={totalValueStyles}>{previewFrameScore}</span>
             </div>
           </div>
-
-          <div style={keypadGridStyles}>
-            {pinsOptions.map((pins) => {
-              const optionDisabled =
-                isSaving ||
-                !rollEnabled[activeRoll] ||
-                (activeRoll === 'roll2' && pins > secondRollMax);
-
-              const isActiveValue =
-                (activeRoll === 'roll1' && roll1 === pins) ||
-                (activeRoll === 'roll2' && roll2 === pins) ||
-                (activeRoll === 'roll3' && roll3 !== null && roll3 === pins);
-
-              return (
-                <button
-                  key={`pins-${pins}`}
-                  type="button"
-                  disabled={optionDisabled}
-                  aria-pressed={isActiveValue}
-                  aria-label={`Set ${activeRoll} to ${pins} pins`}
-                  onClick={() => setPinsForActiveRoll(pins)}
-                  style={{
-                    ...pinButtonBaseStyles,
-                    ...(isActiveValue ? pinButtonActiveStyles : {}),
-                    ...(optionDisabled ? pinButtonDisabledStyles : {})
-                  }}
-                >
-                  {pins}
-                </button>
-              );
-            })}
-          </div>
-
-          <div style={utilityRowStyles}>
-            <button type="button" style={utilityButtonStyles} onClick={applyStrike} disabled={isSaving}>
-              Strike (X)
-            </button>
-            <button
-              type="button"
-              style={{
-                ...utilityButtonStyles,
-                ...(isSplit ? pinButtonActiveStyles : {}),
-                ...(!canToggleSplit ? pinButtonDisabledStyles : {})
-              }}
-              onClick={toggleSplit}
-              disabled={isSaving || !canToggleSplit}
-              aria-pressed={isSplit}
-            >
-              Split (S)
-            </button>
-            <button
-              type="button"
-              style={{ ...utilityButtonStyles, ...(roll1 >= 10 ? pinButtonDisabledStyles : {}) }}
-              onClick={applySpare}
-              disabled={isSaving || roll1 >= 10}
-            >
-              Spare (/)
-            </button>
-            <button
-              type="button"
-              style={utilityButtonStyles}
-              onClick={clearActiveRoll}
-              disabled={isSaving || !rollEnabled[activeRoll]}
-            >
-              Clear Active
-            </button>
-          </div>
-
-          <p style={helperStyles}>
-            Active input: {activeRoll === 'roll1' ? 'Roll 1' : activeRoll === 'roll2' ? 'Roll 2' : 'Roll 3'}.
-            {!isTenthFrame && isSecondRollDisabled ? ' Roll 2 is locked after a strike in frames 1-9.' : ''}
-            {isTenthFrame && !canEditRoll3 ? ' Roll 3 unlocks after a strike or spare in frame 10.' : ''}
-            {' Mark a 1–9 pin leave as a split with Split (S).'}
-          </p>
         </div>
 
-        <div style={actionsRowStyles}>
-          <button type="button" style={secondaryButtonStyles} onClick={onClose} disabled={isSaving}>
-            Cancel
+        <div style={keypadGridStyles}>
+          {pinsOptions.map((pins) => {
+            const optionDisabled =
+              isSaving ||
+              !rollEnabled[activeRoll] ||
+              (activeRoll === 'roll2' && pins > secondRollMax);
+
+            const isActiveValue =
+              (activeRoll === 'roll1' && roll1 === pins) ||
+              (activeRoll === 'roll2' && roll2 === pins) ||
+              (activeRoll === 'roll3' && roll3 !== null && roll3 === pins);
+
+            return (
+              <button
+                key={`pins-${pins}`}
+                type="button"
+                disabled={optionDisabled}
+                aria-pressed={isActiveValue}
+                aria-label={`Set ${activeRoll} to ${pins} pins`}
+                onClick={() => setPinsForActiveRoll(pins)}
+                style={{
+                  ...pinButtonBaseStyles,
+                  ...(isActiveValue ? pinButtonActiveStyles : {}),
+                  ...(optionDisabled ? pinButtonDisabledStyles : {})
+                }}
+              >
+                {pins}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={utilityRowStyles}>
+          <button type="button" style={utilityButtonStyles} onClick={applyStrike} disabled={isSaving}>
+            Strike (X)
           </button>
-          <button type="button" style={primaryButtonStyles} onClick={handleApply} disabled={isSaving}>
-            {isSaving ? 'Saving...' : 'Save'}
+          <button
+            type="button"
+            style={{
+              ...utilityButtonStyles,
+              ...(isSplit ? pinButtonActiveStyles : {}),
+              ...(!canToggleSplit ? pinButtonDisabledStyles : {})
+            }}
+            onClick={toggleSplit}
+            disabled={isSaving || !canToggleSplit}
+            aria-pressed={isSplit}
+          >
+            Split (S)
+          </button>
+          <button
+            type="button"
+            style={{ ...utilityButtonStyles, ...(roll1 >= 10 ? pinButtonDisabledStyles : {}) }}
+            onClick={applySpare}
+            disabled={isSaving || roll1 >= 10}
+          >
+            Spare (/)
+          </button>
+          <button
+            type="button"
+            style={utilityButtonStyles}
+            onClick={clearActiveRoll}
+            disabled={isSaving || !rollEnabled[activeRoll]}
+          >
+            Clear Active
           </button>
         </div>
+
+        <p style={helperStyles}>
+          Active input: {activeRoll === 'roll1' ? 'Roll 1' : activeRoll === 'roll2' ? 'Roll 2' : 'Roll 3'}.
+          {!isTenthFrame && isSecondRollDisabled ? ' Roll 2 is locked after a strike in frames 1-9.' : ''}
+          {isTenthFrame && !canEditRoll3 ? ' Roll 3 unlocks after a strike or spare in frame 10.' : ''}
+          {' Mark a 1–9 pin leave as a split with Split (S).'}
+        </p>
       </div>
-    </div>
+
+      <div style={actionsRowStyles}>
+        <button type="button" style={secondaryButtonStyles} onClick={onClose} disabled={isSaving}>
+          Cancel
+        </button>
+        <button type="button" style={primaryButtonStyles} onClick={handleApply} disabled={isSaving}>
+          {isSaving ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+    </Modal>
   );
 };
