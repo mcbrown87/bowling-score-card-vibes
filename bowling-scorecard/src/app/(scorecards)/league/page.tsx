@@ -7,8 +7,10 @@ import { addLeagueSession } from './actions';
 import { DeleteLeagueSessionForm } from './DeleteLeagueSessionForm';
 import { LeagueSessionSelect } from './LeagueSessionSelect';
 import styles from './league.module.css';
+import { leagueDay, leagueDayStart, leagueTimeZone } from './leagueDates';
 
 const displayDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const displayGameDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: leagueTimeZone });
 const formatRange = ({ startDate, endDate }: { startDate: Date; endDate: Date | null }) =>
   endDate ? displayDate.formatRange(startDate, endDate) : displayDate.format(startDate) + ' onward';
 const dateKey = (date: Date) => date.toISOString().slice(0, 10);
@@ -22,7 +24,7 @@ export default async function LeaguePage({
   if (!access) redirect('/login');
 
   const { tenantId, canEdit } = access;
-  const today = dateKey(new Date());
+  const today = leagueDay(new Date());
   const sessions = await prisma.leagueSession.findMany({
     where: { tenantId },
     orderBy: [{ startDate: 'desc' }, { endDate: 'desc' }]
@@ -36,8 +38,8 @@ export default async function LeaguePage({
       tenantId,
       isLeagueGame: true,
       createdAt: {
-        gte: selected.startDate,
-        ...(selected.endDate && { lt: new Date(selected.endDate.getTime() + 86_400_000) })
+        gte: leagueDayStart(selected.startDate),
+        ...(selected.endDate && { lt: leagueDayStart(selected.endDate, 1) })
       }
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -79,7 +81,7 @@ export default async function LeaguePage({
       standings.set(team.id, standing);
       standing.points += points ?? 0;
 
-      const key = dateKey(game.createdAt) + '/' + (opponent?.id ?? game.id);
+      const key = leagueDay(game.createdAt) + '/' + (opponent?.id ?? game.id);
       const series = standing.matches.get(key) ?? [];
       standing.matches.set(key, series);
       let match = series[series.length - 1];
@@ -113,14 +115,14 @@ export default async function LeaguePage({
           <button type="submit">Add league session</button>
         </form>
       )}
-      {canEdit && <p className={styles.hint}>Leave the end date blank to keep a session open. Adding another session closes the open session today (UTC).</p>}
-      {searchParams?.error === 'handoff' && <p role="alert">Start the new session after today (UTC). The open session will include today when it closes.</p>}
+      {canEdit && <p className={styles.hint}>Leave the end date blank to keep a session open. Adding another session closes the open session today (Eastern time).</p>}
+      {searchParams?.error === 'handoff' && <p role="alert">Start the new session after today (Eastern time). The open session will include today when it closes.</p>}
       {searchParams?.error === 'future' && <p role="alert">The open session starts in the future, so it cannot end today.</p>}
       {searchParams?.error === 'dates' && <p role="alert">Enter a valid start date. If you enter an end date, it must be on or after the start date.</p>}
       {searchParams?.error === 'overlap' && <p role="alert">Those dates overlap an existing league session. Choose a date range that does not share any days with it.</p>}
       {searchParams?.error === 'concurrent' && <p role="alert">League sessions changed while saving. Check the current date ranges and try again.</p>}
       {searchParams?.error === 'permission' && <p role="alert">Only workspace owners can manage league sessions.</p>}
-      <p className={styles.hint}>Matches group up to three games against the same opponent by upload date (UTC). Both session dates are included.</p>
+      <p className={styles.hint}>Matches group up to three games against the same opponent by upload date (Eastern time). Both session dates are included.</p>
 
       {selected ? (
         <>
@@ -157,7 +159,7 @@ export default async function LeaguePage({
                             <span>
                               vs. {match.opponent}
                               <small>
-                                {displayDate.format(match.date)} · {match.games.length}/3 games
+                                {displayGameDate.format(match.date)} · {match.games.length}/3 games
                                 {hasPoints && match.games.some((game) => game.points === undefined) && ' · Points pending'}
                               </small>
                             </span>

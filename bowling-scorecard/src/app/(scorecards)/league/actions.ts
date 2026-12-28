@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 
 import { getAppTenantAccess } from '../session';
 import { prisma } from '@/server/db/client';
+import { leagueDay } from './leagueDates';
 
 function parseDate(value: FormDataEntryValue | null) {
   if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith('0000')) {
@@ -27,7 +28,7 @@ export async function addLeagueSession(formData: FormData) {
   }
 
   const { tenantId } = access;
-  const today = new Date(new Date().toISOString().slice(0, 10));
+  const today = new Date(leagueDay(new Date()));
   let outcome: { id: string } | 'handoff' | 'future' | 'overlap';
   try {
     outcome = await prisma.$transaction(async (tx) => {
