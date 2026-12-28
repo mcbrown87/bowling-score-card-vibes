@@ -691,6 +691,7 @@ const formatDate = (isoDate: string) => {
     return new Date(isoDate).toLocaleString(undefined, {
       month: 'short',
       day: 'numeric',
+      year: 'numeric',
       hour: '2-digit',
       minute: '2-digit'
     });

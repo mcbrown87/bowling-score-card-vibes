@@ -1,0 +1,181 @@
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+  color: #e2e8f0;
+}
+
+.page h1 {
+  margin: 0 0 16px;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.form label,
+.sessionSelect {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.form input,
+.form button,
+.sessionSelect select {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  color-scheme: dark;
+}
+
+.form button {
+  background: #0f224a;
+  border-color: #60a5fa;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hint {
+  color: #bacbe1;
+}
+
+.panel {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  background: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+.panel h2 {
+  margin: 0 0 12px;
+}
+
+.team + .team,
+.match + .match {
+  border-top: 1px solid #334155;
+}
+
+.team summary,
+.match summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.team summary::before,
+.match summary::before {
+  content: '▸' / '';
+  color: #93c5fd;
+}
+
+.team[open] > summary::before,
+.match[open] > summary::before {
+  content: '▾' / '';
+}
+
+.team > summary {
+  font-weight: 700;
+}
+
+.matches,
+.games {
+  margin: 0 0 8px 16px;
+  padding: 0 0 0 12px;
+  border-left: 1px solid #334155;
+}
+
+.match small {
+  display: block;
+  color: #bacbe1;
+}
+
+.match strong {
+  text-align: right;
+}
+
+.games li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 12px;
+  padding: 6px 0;
+  color: #bacbe1;
+}
+
+.games a {
+  color: #93c5fd;
+}
+
+.sessionControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.deleteButton {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #9f5261;
+  border-radius: 8px;
+  background: #301924;
+  color: #fecdd3;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dialogOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(2 6 23 / 65%);
+}
+
+.dialogContent {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 41;
+  width: min(440px, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  padding: 20px;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+
+.dialogContent h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cancelButton {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #1e293b;
+  color: #f8fafc;
+  cursor: pointer;
+}

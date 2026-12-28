@@ -30,7 +30,8 @@ describe('AppHeader', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Primary navigation' }));
 
     expect(nav.getByRole('link', { name: 'Library' })).toHaveAttribute('aria-current', 'page');
-    expect(nav.getAllByRole('link')).toHaveLength(3);
+    expect(nav.getByRole('link', { name: 'League' })).toHaveAttribute('href', '/league');
+    expect(nav.getAllByRole('link')).toHaveLength(4);
     expect(nav.getByRole('button', { name: 'Open account menu' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

@@ -522,6 +522,9 @@ async function seedBootstrapData() {
       : [];
   const playersByName = new Map();
   let seededGameCount = 0;
+  const leagueFixtureStart = Date.UTC(2026, 6, 1);
+  const leagueFixtureDate = (index) =>
+    new Date(leagueFixtureStart + (Math.floor(index / 9) % 31) * 86_400_000);
   let seededLeagueImageCount = 0;
   let seededStandardImageCount = 0;
 
@@ -555,7 +558,9 @@ async function seedBootstrapData() {
         originalFileName,
         contentType: 'image/jpeg',
         sizeBytes: fixtureBuffer.byteLength,
-        createdAt: new Date(Date.now() - (bootstrapImageCount - index - 1) * 60_000)
+        createdAt: useRandomGames
+          ? new Date(leagueFixtureDate(index).getTime() + (720 + index % 9) * 60_000)
+          : new Date(Date.now() - (bootstrapImageCount - index - 1) * 60_000)
       }
     });
 
@@ -654,6 +659,30 @@ async function seedBootstrapData() {
         });
       }
     }
+  }
+
+  if (seededLeagueImageCount > 0) {
+    const range = {
+      tenantId,
+      startDate: leagueFixtureDate(0),
+      endDate: leagueFixtureDate(30 * 9)
+    };
+    const created = await prisma.$transaction(async (tx) => {
+      const overlap = await tx.leagueSession.findFirst({
+        where: {
+          tenantId,
+          startDate: { lte: range.endDate },
+          OR: [{ endDate: null }, { endDate: { gte: range.startDate } }]
+        },
+        select: { id: true }
+      });
+      if (overlap) return false;
+
+      await tx.leagueSession.create({ data: range });
+      return true;
+    }, { isolationLevel: 'Serializable' });
+    if (created) console.log('Seeded a league session covering the random league scorecards.');
+    else console.log('Kept existing league sessions that overlap the random fixture date range.');
   }
 
   const rebuildOutput = execFileSync(

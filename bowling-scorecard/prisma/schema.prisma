@@ -60,6 +60,7 @@ model Tenant {
   players           Player[]
   bowlingTeams      BowlingTeam[]
   leagueGameResults LeagueGameResult[]
+  leagueSessions    LeagueSession[]
   activeUsers       User[]             @relation("ActiveTenant")
   invites           TenantInvite[]
 
@@ -218,6 +219,7 @@ model StoredImage {
   @@index([tenantId])
   @@index([teamId])
   @@index([opponentTeamId])
+  @@index([tenantId, isLeagueGame, createdAt], map: "stored_images_league_date_idx")
   @@map("stored_images")
 }
 
@@ -270,6 +272,18 @@ model BeerFrame {
   @@index([teamId])
   @@index([playerId])
   @@map("beer_frames")
+}
+
+model LeagueSession {
+  id        String   @id @default(cuid())
+  tenantId  String
+  startDate DateTime @db.Date
+  endDate   DateTime? @db.Date
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, startDate, endDate])
+  @@map("league_sessions")
 }
 
 model LeagueGameResult {

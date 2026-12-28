@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Home, Images, CircleUser, Shield, Trophy, Users } from 'lucide-react';
+import { Home, Images, CircleUser, Shield, CalendarDays, Trophy, Users } from 'lucide-react';
 import { SignOutButton } from './auth/SignOutButton';
 import styles from './AppHeader.module.css';
 
@@ -131,13 +131,15 @@ export function AppHeader({ userLabel, isAdmin = false, canUpload = true }: AppH
   const isLibrary = pathname?.startsWith('/library');
   const isPlayers = pathname?.startsWith('/players');
   const isTeams = pathname?.startsWith('/teams');
+  const isLeague = pathname?.startsWith('/league');
   const isAdminRoute = pathname?.startsWith('/admin');
 
   const primaryNavItems: NavItem[] = [
     ...(canUpload ? [{ href: '/', label: 'Upload', Icon: Home, active: isHome }] : []),
     { href: '/library', label: 'Library', Icon: Images, active: Boolean(isLibrary) },
     { href: '/players', label: 'Players', Icon: Users, active: Boolean(isPlayers) },
-    { href: '/teams', label: 'Teams', Icon: Trophy, active: Boolean(isTeams) }
+    { href: '/teams', label: 'Teams', Icon: Trophy, active: Boolean(isTeams) },
+    { href: '/league', label: 'League', Icon: CalendarDays, active: Boolean(isLeague) }
   ];
   return (
     <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
