@@ -25,6 +25,7 @@ import {
 } from '@/utils/storedImages';
 import { useDesktopKeyboardMode } from '@/utils/useDesktopKeyboardMode';
 import { Scorecard } from './Scorecard';
+import { LeagueGameFilter, type LeagueSessionFilter } from './LeagueGameFilter';
 
 type PlayerGameEntry = {
   key: string;
@@ -1058,12 +1059,14 @@ function TeamNameEditor({ team, onEdit }: { team: PlayerGroup; onEdit: () => voi
 }
 
 type PlayerGamesBrowserProps = {
+  leagueSessions?: LeagueSessionFilter[];
   mode?: GamesBrowserMode;
   showScoreEstimateStatus?: boolean;
 };
 
 export function PlayerGamesBrowser({
   mode = 'players',
+  leagueSessions = [],
   showScoreEstimateStatus = false
 }: PlayerGamesBrowserProps) {
   const queryClient = useQueryClient();
@@ -1080,10 +1083,20 @@ export function PlayerGamesBrowser({
       error: results.find((result) => result.error)?.error
     })
   });
-  const images = useMemo(
+  const allImages = useMemo(
     () => firstPage ? [...firstPage.images, ...remainingPages.images] : EMPTY_IMAGES,
     [firstPage, remainingPages.images]
   );
+  const [leagueSessionId, setLeagueSessionId] = useState<string | null>(null);
+  const selectedSession = leagueSessions.find(({ id }) => id === leagueSessionId);
+  const images = useMemo(() => {
+    if (!selectedSession) return allImages;
+    return allImages.filter((image) => {
+      const timestamp = Date.parse(image.createdAt);
+      return image.isLeagueGame && timestamp >= selectedSession.startsAt
+        && (selectedSession.endsBefore === null || timestamp < selectedSession.endsBefore);
+    });
+  }, [allImages, selectedSession]);
   const isLoading = firstPageQuery.isPending || remainingPages.isPending;
   const isRefreshing = firstPageQuery.isFetching || remainingPages.isFetching;
   const canEditTenant = firstPage?.canEdit ?? false;
@@ -1592,12 +1605,12 @@ export function PlayerGamesBrowser({
     if (mode === 'players') {
       params.set('gameIndex', String(selectedGame.game.gameIndex));
     }
-    const imageIndex = images.findIndex((image) => image.id === selectedGame.image.id);
+    const imageIndex = allImages.findIndex((image) => image.id === selectedGame.image.id);
     if (imageIndex >= 0) {
       params.set('page', String(Math.floor(imageIndex / SCORECARD_PAGE_SIZE) + 1));
     }
     router.push(`/library?${params.toString()}`);
-  }, [images, mode, router, selectedGame]);
+  }, [allImages, mode, router, selectedGame]);
 
   const stackedLayout = isStackedLayout
     ? {
@@ -1630,6 +1643,43 @@ export function PlayerGamesBrowser({
       </SelectField>
     </div>
   ) : null;
+
+  const gameFilter = (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '12px' }}>
+      <label htmlFor="game-limit-select" style={hintTextStyles}>
+        {mode === 'teams' ? 'Scorecards shown' : 'Games shown'}
+      </label>
+      {leagueSessions.length > 0 ? (
+        <LeagueGameFilter
+          id="game-limit-select"
+          style={compactDropdownStyles}
+          limits={gameLimitOptions}
+          gameLimit={gameLimit}
+          sessions={leagueSessions}
+          selected={selectedSession}
+          onLimitChange={(limit) => {
+            setLeagueSessionId(null);
+            setGameLimit(limit);
+          }}
+          onSessionChange={(id) => {
+            setLeagueSessionId(id);
+            setGameLimit(0);
+          }}
+        />
+      ) : (
+        <SelectField
+          id="game-limit-select"
+          style={compactDropdownStyles}
+          value={String(gameLimit)}
+          onValueChange={(value) => setGameLimit(Number(value))}
+        >
+          {gameLimitOptions.map((option) => (
+            <SelectOption key={option.value} value={String(option.value)}>{option.label}</SelectOption>
+          ))}
+        </SelectField>
+      )}
+    </div>
+  );
 
   return (
     <section style={pageStyles}>
@@ -1681,11 +1731,12 @@ export function PlayerGamesBrowser({
 
       {!isLoading && !error && players.length === 0 && (
         <div style={emptyStateStyles}>
+          {selectedSession && gameFilter}
           <p style={{ margin: 0, fontWeight: 700, color: '#f8fafc' }}>
-            {copy.emptyTitle}
+            {selectedSession ? 'No games in this league session' : copy.emptyTitle}
           </p>
           <p style={{ margin: '6px 0 0' }}>
-            {copy.emptyDescription}
+            {selectedSession ? 'Choose another session or view all games.' : copy.emptyDescription}
           </p>
         </div>
       )}
@@ -1738,32 +1789,7 @@ export function PlayerGamesBrowser({
                     onEdit={() => setSelectedPlayerKey(selectedPlayerGroup.playerKey)}
                   />
                 )}
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
-                    marginBottom: '12px'
-                  }}
-                >
-                  <label htmlFor="game-limit-select" style={hintTextStyles}>
-                    {mode === 'teams' ? 'Scorecards shown' : 'Games shown'}
-                  </label>
-                  <SelectField
-                    id="game-limit-select"
-                    style={compactDropdownStyles}
-                    value={String(gameLimit)}
-                    onValueChange={(value) => setGameLimit(Number(value))}
-                  >
-                    {gameLimitOptions.map((option) => (
-                      <SelectOption key={option.value} value={String(option.value)}>
-                        {option.label}
-                      </SelectOption>
-                    ))}
-                  </SelectField>
-                </div>
+                {gameFilter}
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
                   <span style={badgeStyles}>

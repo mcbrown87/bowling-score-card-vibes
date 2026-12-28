@@ -25,3 +25,11 @@ export function leagueDayStart(calendarDate: Date, dayOffset = 0) {
   if (!offset) throw new Error('Unable to determine the Eastern time offset.');
   return new Date(date.toISOString().replace('Z', offset.slice(3)));
 }
+
+const sessionDateFormatter = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+
+export function formatLeagueRange({ startDate, endDate }: { startDate: Date; endDate: Date | null }) {
+  return endDate
+    ? sessionDateFormatter.formatRange(startDate, endDate)
+    : sessionDateFormatter.format(startDate) + ' onward';
+}

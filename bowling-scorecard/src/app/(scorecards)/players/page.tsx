@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { PlayerGamesBrowser } from '@/components/PlayerGamesBrowser';
 import { getAppSession } from '@/app/(scorecards)/session';
+import { getLeagueSessionFilters } from '../league/sessionFilters';
 
 export default async function PlayersPage() {
   const session = await getAppSession();
@@ -20,10 +21,13 @@ export default async function PlayersPage() {
     );
   }
 
+  const leagueSessions = await getLeagueSessionFilters();
+
   return (
     <main>
       <div style={{ padding: '0 16px 16px', maxWidth: '1200px', margin: '0 auto' }}>
         <PlayerGamesBrowser
+          leagueSessions={leagueSessions}
           showScoreEstimateStatus={process.env.SHOW_SCORE_ESTIMATE_STATUS === 'true'}
         />
       </div>

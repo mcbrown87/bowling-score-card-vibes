@@ -7,12 +7,9 @@ import { addLeagueSession } from './actions';
 import { DeleteLeagueSessionForm } from './DeleteLeagueSessionForm';
 import { LeagueSessionSelect } from './LeagueSessionSelect';
 import styles from './league.module.css';
-import { leagueDay, leagueDayStart, leagueTimeZone } from './leagueDates';
+import { formatLeagueRange, leagueDay, leagueDayStart, leagueTimeZone } from './leagueDates';
 
-const displayDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const displayGameDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: leagueTimeZone });
-const formatRange = ({ startDate, endDate }: { startDate: Date; endDate: Date | null }) =>
-  endDate ? displayDate.formatRange(startDate, endDate) : displayDate.format(startDate) + ' onward';
 const dateKey = (date: Date) => date.toISOString().slice(0, 10);
 
 export default async function LeaguePage({
@@ -129,13 +126,13 @@ export default async function LeaguePage({
           <div className={styles.sessionControls}>
             <LeagueSessionSelect
               selectedId={selected.id}
-              options={sessions.map((session) => ({ id: session.id, label: formatRange(session) }))}
+              options={sessions.map((session) => ({ id: session.id, label: formatLeagueRange(session) }))}
             />
             {canEdit && (
               <DeleteLeagueSessionForm
                 key={selected.id}
                 id={selected.id}
-                dateRange={formatRange(selected)}
+                dateRange={formatLeagueRange(selected)}
               />
             )}
           </div>
