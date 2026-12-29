@@ -202,6 +202,7 @@ model StoredImage {
   originalFileName String?
   contentType      String?
   sizeBytes        Int?
+  scorecardFingerprint String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -217,6 +218,7 @@ model StoredImage {
   @@unique([bucket, objectKey])
   @@index([userId])
   @@index([tenantId])
+  @@index([tenantId, scorecardFingerprint])
   @@index([teamId])
   @@index([opponentTeamId])
   @@index([tenantId, isLeagueGame, createdAt], map: "stored_images_league_date_idx")
@@ -237,6 +239,7 @@ model BowlingScore {
   provider      String?
   isEstimate    Boolean  @default(true)
   rawText       String?
+  scoreFingerprint String @default(dbgenerated())
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -252,6 +255,7 @@ model BowlingScore {
   @@index([llmRequestId])
   @@index([playerId])
   @@index([teamId])
+  @@index([scoreFingerprint])
   @@map("bowling_scores")
 }
 
