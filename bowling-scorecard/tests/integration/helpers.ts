@@ -16,7 +16,6 @@ const applicationTables = [
   'tenants',
   'prompts',
   'app_config',
-  'model_artifacts',
   'verification_tokens'
 ];
 

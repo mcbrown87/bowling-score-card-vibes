@@ -61,14 +61,11 @@ We use NextAuth with the Prisma adapter to support credential-based signup and l
 - To seed varied player and team-history data for the Players and Teams pages, run `npm run bootstrap:session -- --random-games`. Random mode seeds 60 images by default, which crosses the 50-image pagination boundary used by the library and player/team browsers. Override the image count with `--image-count 75` or `BOOTSTRAP_IMAGE_COUNT`, player labels with `BOOTSTRAP_RANDOM_PLAYER_NAMES`, and team labels with `--random-team-names "Team A,Team B"` or `BOOTSTRAP_RANDOM_TEAM_NAMES`.
 - To grant admin access to an existing user, run `npm run user:set-role -- your@email.com ADMIN`.
 
-## Admin OCR Training
+## Scorecard extraction settings
 
-The app now includes an `/admin` portal for runtime OCR settings and local-model training orchestration.
-
-- Admin access is role-based through the `User.role` column.
-- Runtime provider selection is stored in the database instead of only in `.env`.
-- Local OCR training/inference is hosted by the `ml-service` container on port `8000`.
-- The first implementation is infrastructure-oriented: it supports job orchestration, model artifact registration, activation, and a placeholder local inference/training service boundary that can be replaced with a full Donut pipeline.
+OpenAI is the default extraction provider. Set `OPENAI_API_KEY` in the environment.
+Admins can manage the extraction provider and model through `/api/admin/settings`.
+Runtime settings are stored in the database.
 
 ## Available Scripts
 

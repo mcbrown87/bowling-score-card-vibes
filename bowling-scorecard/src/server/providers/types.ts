@@ -18,4 +18,4 @@ export interface ProviderResult {
   };
 }
 
-export type ProviderName = 'anthropic' | 'openai' | 'local' | 'stub';
+export type ProviderName = 'anthropic' | 'openai' | 'stub';

@@ -26,14 +26,13 @@
     "prisma": "^6.19.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "tesseract.js": "^6.0.1",
     "tsx": "^4.20.6",
     "zod": "^3.25.0"
   },
   "scripts": {
     "dev": "next dev",
-    "deps:up": "docker compose -f ../docker-compose.yml up -d --wait db redis rustfs ml-service bull-board && docker compose -f ../docker-compose.yml up storage-setup",
-    "deps:down": "docker compose -f ../docker-compose.yml stop db redis rustfs ml-service bull-board",
+    "deps:up": "docker compose -f ../docker-compose.yml up -d --wait db redis rustfs bull-board && docker compose -f ../docker-compose.yml up storage-setup",
+    "deps:down": "docker compose -f ../docker-compose.yml stop db redis rustfs bull-board",
     "dev:prepare": "npm run prisma:deploy && npm run prisma:generate",
     "dev:full": "npm run deps:up && npm run dev:prepare && concurrently --kill-others --names app,worker \"npm run dev\" \"npm run queue:worker\"",
     "dev:prod-data": "dotenv -e .env.production-proxy.local -- next dev",

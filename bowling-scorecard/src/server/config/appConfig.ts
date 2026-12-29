@@ -10,20 +10,17 @@ export type RuntimeSettings = {
   activeProvider: ProviderName;
   openaiModel: string;
   anthropicModel: string;
-  localModelArtifactId: string | null;
-  localModelName: string;
-  mlServiceUrl: string;
 };
 
-const envDefaultProvider = (process.env.DEFAULT_PROVIDER as ProviderName) ?? 'openai';
+const envProvider = process.env.DEFAULT_PROVIDER;
+const envDefaultProvider = envProvider === 'anthropic' || envProvider === 'stub'
+  ? envProvider
+  : 'openai';
 
 const defaultSettings: RuntimeSettings = {
   activeProvider: envDefaultProvider,
   openaiModel: process.env.OPENAI_MODEL ?? DEFAULT_OPENAI_MODEL,
-  anthropicModel: process.env.ANTHROPIC_MODEL ?? 'claude-3-7-sonnet-latest',
-  localModelArtifactId: null,
-  localModelName: process.env.LOCAL_MODEL_NAME ?? 'donut-bowling-v1',
-  mlServiceUrl: process.env.ML_SERVICE_URL ?? 'http://ml-service:8000'
+  anthropicModel: process.env.ANTHROPIC_MODEL ?? 'claude-3-7-sonnet-latest'
 };
 
 const mergeSettings = (value: Prisma.JsonValue | null | undefined): RuntimeSettings => {
@@ -31,14 +28,15 @@ const mergeSettings = (value: Prisma.JsonValue | null | undefined): RuntimeSetti
     return defaultSettings;
   }
 
-  const incoming = value as Partial<RuntimeSettings>;
+  const incoming = value as Partial<Omit<RuntimeSettings, 'activeProvider'>> & {
+    activeProvider?: ProviderName | 'local';
+  };
   return {
-    activeProvider: incoming.activeProvider ?? defaultSettings.activeProvider,
+    activeProvider: incoming.activeProvider === 'local'
+      ? 'openai'
+      : incoming.activeProvider ?? defaultSettings.activeProvider,
     openaiModel: incoming.openaiModel ?? defaultSettings.openaiModel,
-    anthropicModel: incoming.anthropicModel ?? defaultSettings.anthropicModel,
-    localModelArtifactId: incoming.localModelArtifactId ?? defaultSettings.localModelArtifactId,
-    localModelName: incoming.localModelName ?? defaultSettings.localModelName,
-    mlServiceUrl: incoming.mlServiceUrl ?? defaultSettings.mlServiceUrl
+    anthropicModel: incoming.anthropicModel ?? defaultSettings.anthropicModel
   };
 };
 
@@ -77,8 +75,6 @@ export async function getProviderModel(provider: ProviderName) {
       return settings.anthropicModel;
     case 'openai':
       return settings.openaiModel;
-    case 'local':
-      return settings.localModelName;
     case 'stub':
       return 'dev-stub';
   }

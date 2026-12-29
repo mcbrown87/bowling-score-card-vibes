@@ -48,13 +48,6 @@ Logged in as dev+bootstrap@example.com.
 
 ```bash
 docker compose ps
-docker compose exec -T app wget -qO- http://ml-service:8000/health
-```
-
-Expected ML response:
-
-```json
-{"status":"ok"}
 ```
 
 6. Connect Chrome DevTools MCP:

@@ -73,8 +73,13 @@ export const processScoreEstimatorJob = async ({
     }
 
     const settings = await getRuntimeSettings();
-    const provider = (llmRequest.provider as ProviderName) ?? settings.activeProvider;
-    const providerModel = llmRequest.model ?? (await getProviderModel(provider));
+    const usesRetiredProvider = llmRequest.provider === 'local';
+    const provider = usesRetiredProvider
+      ? 'openai'
+      : (llmRequest.provider as ProviderName) ?? settings.activeProvider;
+    const providerModel = usesRetiredProvider
+      ? settings.openaiModel
+      : llmRequest.model ?? (await getProviderModel(provider));
     const object = await getObject({ Key: storedImage.objectKey });
 
     if (!object.Body) {
@@ -197,6 +202,7 @@ export const processScoreEstimatorJob = async ({
           completedAt,
           durationMs: durationMs ?? undefined,
           status: 'succeeded',
+          provider,
           model: result.model ?? providerModel,
           rawResponse: result.games as unknown as Prisma.InputJsonValue,
           rawText: rawTextForStorage

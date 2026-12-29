@@ -17,16 +17,12 @@ describe('appConfig runtime settings', () => {
     delete process.env.DEFAULT_PROVIDER;
     delete process.env.OPENAI_MODEL;
     delete process.env.ANTHROPIC_MODEL;
-    delete process.env.LOCAL_MODEL_NAME;
-    delete process.env.ML_SERVICE_URL;
   });
 
   it('returns environment-backed defaults when no runtime record exists', async () => {
     process.env.DEFAULT_PROVIDER = 'stub';
     process.env.OPENAI_MODEL = 'gpt-test';
     process.env.ANTHROPIC_MODEL = 'claude-test';
-    process.env.LOCAL_MODEL_NAME = 'local-test';
-    process.env.ML_SERVICE_URL = 'http://ml.example.test';
     findUnique.mockResolvedValue(null);
 
     jest.resetModules();
@@ -35,31 +31,23 @@ describe('appConfig runtime settings', () => {
     await expect(getRuntimeSettings()).resolves.toEqual({
       activeProvider: 'stub',
       openaiModel: 'gpt-test',
-      anthropicModel: 'claude-test',
-      localModelArtifactId: null,
-      localModelName: 'local-test',
-      mlServiceUrl: 'http://ml.example.test'
+      anthropicModel: 'claude-test'
     });
   });
 
-  it('merges persisted settings over defaults', async () => {
+  it('falls back to OpenAI for the retired provider', async () => {
     findUnique.mockResolvedValue({
       value: {
-        activeProvider: 'local',
-        localModelArtifactId: 'artifact-1',
-        localModelName: 'artifact-v1'
+        activeProvider: 'local'
       }
     });
 
     const { getRuntimeSettings } = await import('@/server/config/appConfig');
 
     await expect(getRuntimeSettings()).resolves.toMatchObject({
-      activeProvider: 'local',
+      activeProvider: 'openai',
       openaiModel: 'gpt-6.1-sol',
-      anthropicModel: 'claude-3-7-sonnet-latest',
-      localModelArtifactId: 'artifact-1',
-      localModelName: 'artifact-v1',
-      mlServiceUrl: 'http://ml-service:8000'
+      anthropicModel: 'claude-3-7-sonnet-latest'
     });
   });
 
@@ -68,26 +56,19 @@ describe('appConfig runtime settings', () => {
       value: {
         activeProvider: 'openai',
         openaiModel: 'gpt-old',
-        anthropicModel: 'claude-old',
-        localModelArtifactId: null,
-        localModelName: 'local-old',
-        mlServiceUrl: 'http://old.example.test'
+        anthropicModel: 'claude-old'
       }
     });
 
     const { updateRuntimeSettings } = await import('@/server/config/appConfig');
     const settings = await updateRuntimeSettings({
-      activeProvider: 'local',
-      localModelArtifactId: 'artifact-2'
+      activeProvider: 'anthropic'
     });
 
     expect(settings).toEqual({
-      activeProvider: 'local',
+      activeProvider: 'anthropic',
       openaiModel: 'gpt-old',
-      anthropicModel: 'claude-old',
-      localModelArtifactId: 'artifact-2',
-      localModelName: 'local-old',
-      mlServiceUrl: 'http://old.example.test'
+      anthropicModel: 'claude-old'
     });
     expect(upsert).toHaveBeenCalledWith({
       where: { key: 'runtime-settings' },
@@ -103,8 +84,7 @@ describe('appConfig runtime settings', () => {
     findUnique.mockResolvedValue({
       value: {
         openaiModel: 'gpt-runtime',
-        anthropicModel: 'claude-runtime',
-        localModelName: 'local-runtime'
+        anthropicModel: 'claude-runtime'
       }
     });
 
@@ -112,7 +92,6 @@ describe('appConfig runtime settings', () => {
 
     await expect(getProviderModel('openai')).resolves.toBe('gpt-runtime');
     await expect(getProviderModel('anthropic')).resolves.toBe('claude-runtime');
-    await expect(getProviderModel('local')).resolves.toBe('local-runtime');
     await expect(getProviderModel('stub')).resolves.toBe('dev-stub');
   });
 });

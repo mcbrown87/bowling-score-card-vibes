@@ -5,12 +5,9 @@ import { requireAdmin } from '@/server/auth/admin';
 import { getRuntimeSettings, updateRuntimeSettings } from '@/server/config/appConfig';
 
 const settingsSchema = z.object({
-  activeProvider: z.enum(['anthropic', 'openai', 'local', 'stub']).optional(),
+  activeProvider: z.enum(['anthropic', 'openai', 'stub']).optional(),
   openaiModel: z.string().min(1).optional(),
-  anthropicModel: z.string().min(1).optional(),
-  localModelArtifactId: z.string().nullable().optional(),
-  localModelName: z.string().min(1).optional(),
-  mlServiceUrl: z.string().url().optional()
+  anthropicModel: z.string().min(1).optional()
 });
 
 export async function GET() {

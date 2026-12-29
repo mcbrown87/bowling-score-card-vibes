@@ -96,29 +96,29 @@ describe('/api/admin/settings', () => {
   it('updates valid settings for admins', async () => {
     requireAdmin.mockResolvedValue({ isAdmin: true });
     updateRuntimeSettings.mockResolvedValue({
-      activeProvider: 'local',
-      mlServiceUrl: 'http://ml-service:8000'
+      activeProvider: 'anthropic',
+      anthropicModel: 'claude-test'
     });
 
     const { PUT } = await import('./route');
     const response = await PUT(
       {
         json: async () => ({
-          activeProvider: 'local',
-          mlServiceUrl: 'http://ml-service:8000'
+          activeProvider: 'anthropic',
+          anthropicModel: 'claude-test'
         })
       } as Request
     );
 
     expect(updateRuntimeSettings).toHaveBeenCalledWith({
-      activeProvider: 'local',
-      mlServiceUrl: 'http://ml-service:8000'
+      activeProvider: 'anthropic',
+      anthropicModel: 'claude-test'
     });
     await expect(response.json()).resolves.toEqual({
       success: true,
       settings: {
-        activeProvider: 'local',
-        mlServiceUrl: 'http://ml-service:8000'
+        activeProvider: 'anthropic',
+        anthropicModel: 'claude-test'
       }
     });
   });
@@ -130,8 +130,7 @@ describe('/api/admin/settings', () => {
     const response = await PUT(
       {
         json: async () => ({
-          activeProvider: 'bogus',
-          mlServiceUrl: 'not-a-url'
+          activeProvider: 'local'
         })
       } as Request
     );

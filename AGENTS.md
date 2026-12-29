@@ -1,7 +1,7 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-BowlingScoreCardVibes is a Next.js application under `bowling-scorecard/`, with application code in `bowling-scorecard/src`, Prisma schema and migrations in `bowling-scorecard/prisma`, static assets in `bowling-scorecard/public`, and sample scorecards in `bowling-scorecard/TestImages`. The Python ML service lives under `ml-service/`. `docker-compose.yml` provides the local infrastructure and can also define containerized application services.
+BowlingScoreCardVibes is a Next.js application under `bowling-scorecard/`, with application code in `bowling-scorecard/src`, Prisma schema and migrations in `bowling-scorecard/prisma`, static assets in `bowling-scorecard/public`, and sample scorecards in `bowling-scorecard/TestImages`. `docker-compose.yml` provides the local infrastructure and can also define containerized application services.
 
 ## Build, Test, and Development Commands
 The default development workflow runs dependencies in Docker and the Next.js application directly on the host for fast hot reloading. From `bowling-scorecard/`, use:
@@ -13,7 +13,7 @@ npm run dev:full
 Common flows from `bowling-scorecard/`:
 ```bash
 npm install
-npm run deps:up       # start db, Redis, MinIO, and ML service in Docker
+npm run deps:up       # start db, Redis, RustFS, and Bull Board in Docker
 npm run dev:prepare   # deploy Prisma migrations and generate the client on the host
 npm run dev           # start only Next.js on the host
 npm run dev:full      # run all three steps above

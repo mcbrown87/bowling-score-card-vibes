@@ -385,27 +385,6 @@ model AppConfig {
   @@map("app_config")
 }
 
-model ModelArtifact {
-  id                     String    @id @default(cuid())
-  name                   String
-  version                String
-  architecture           String
-  storageBucket          String?
-  storageObjectKey       String?
-  localPath              String?
-  datasetImageCount      Int?
-  datasetCorrectionCount Int?
-  metrics                Json?
-  isActive               Boolean   @default(false)
-  activatedAt            DateTime?
-  createdAt              DateTime  @default(now())
-  updatedAt              DateTime  @default(now()) @updatedAt
-
-  @@unique([name, version])
-  @@index([isActive])
-  @@map("model_artifacts")
-}
-
 model TenantInvite {
   tokenHash  String    @id
   tenantId   String

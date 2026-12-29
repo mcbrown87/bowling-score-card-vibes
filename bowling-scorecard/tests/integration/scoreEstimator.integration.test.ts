@@ -88,7 +88,11 @@ describe('score estimator processor with PostgreSQL', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     await resetDatabase();
-    mockGetRuntimeSettings.mockResolvedValue({ activeProvider: 'openai' });
+    mockGetRuntimeSettings.mockResolvedValue({
+      activeProvider: 'openai',
+      openaiModel: 'current-openai-model',
+      anthropicModel: 'unused-anthropic-model'
+    });
     mockGetProviderModel.mockResolvedValue('test-model');
     mockGetObject.mockResolvedValue({ Body: Buffer.from('image bytes') });
     mockNormalizeImageDataUrl.mockResolvedValue({
@@ -101,8 +105,12 @@ describe('score estimator processor with PostgreSQL', () => {
     await prisma.$disconnect();
   });
 
-  it('atomically replaces estimates, preserves corrections, and associates normalized players', async () => {
+  it.each(['openai', 'local'])('replaces estimates and preserves corrections for a queued %s job', async (provider) => {
     const fixture = await createRequestFixture();
+    await prisma.lLMRequest.update({
+      where: { id: fixture.request.id },
+      data: { provider }
+    });
     await prisma.bowlingScore.createMany({
       data: [
         {
@@ -138,7 +146,11 @@ describe('score estimator processor with PostgreSQL', () => {
     ).resolves.toEqual({ storedImageId: fixture.image.id, games: 1 });
 
     const request = await prisma.lLMRequest.findUniqueOrThrow({ where: { id: fixture.request.id } });
+    expect(mockRunProvider).toHaveBeenCalledWith('openai', expect.objectContaining({
+      model: provider === 'local' ? 'current-openai-model' : 'test-model'
+    }));
     expect(request.status).toBe('succeeded');
+    expect(request.provider).toBe('openai');
     expect(request.model).toBe('provider-model');
     expect(request.completedAt).not.toBeNull();
 

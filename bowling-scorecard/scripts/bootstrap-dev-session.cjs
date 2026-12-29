@@ -404,8 +404,7 @@ async function ensureAppIsRunning() {
       'storage-setup',
       'app-migrate',
       'app',
-      'queue-worker',
-      'ml-service'
+      'queue-worker'
     ],
     {
       cwd: repoRoot,
