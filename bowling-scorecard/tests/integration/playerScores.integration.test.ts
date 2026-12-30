@@ -31,10 +31,11 @@ it('pages effective player games, filters uploads, and scopes access', async () 
 
   const input = { playerId: player.id, pageSize: 1, includeFrames: true, startDate: '2026-10-12T00:00:00-04:00' };
   const first = await getPlayerScores(user.id, tenant.id, input);
-  expect(first.items).toMatchObject([{ scorecardId: 'card-a', frames, tenthFrame, sessionId: null, gameNumber: null, lineupPosition: null }]);
+  expect(first.items).toMatchObject([{ scorecardId: 'card-a', frames, tenthFrame, sessionId: null, gameNumber: null, lineupPosition: 1 }]);
   expect(first.nextCursor).toEqual(expect.any(String));
   const second = await getPlayerScores(user.id, tenant.id, { ...input, cursor: first.nextCursor! });
   expect(second.items[0].id).not.toBe(first.items[0].id);
+  expect(second.items[0].lineupPosition).toBe(3);
   expect(second.nextCursor).toEqual(expect.any(String));
   const third = await getPlayerScores(user.id, tenant.id, { ...input, cursor: second.nextCursor! });
   expect(third.items).toMatchObject([{ scorecardId: 'card-b', isLeagueGame: false }]);
@@ -58,12 +59,16 @@ it('pages effective player games, filters uploads, and scopes access', async () 
     expect(card.structuredContent).toHaveProperty('imageUrl', 'https://bowling.example/api/stored-images/card-a/content');
     expect(card.structuredContent).toMatchObject({
       games: [
-        { gameIndex: 0, totalScore: 210 },
-        { gameIndex: 1, totalScore: 211 },
-        { gameIndex: 2, totalScore: 210 }
+        { gameIndex: 0, lineupPosition: 1, totalScore: 210 },
+        { gameIndex: 1, lineupPosition: 2, totalScore: 211 },
+        { gameIndex: 2, lineupPosition: 3, totalScore: 210 }
       ]
     });
-    expect((await client.listTools()).tools.map(({ name }) => name)).toContain('get_player_scores');
+    const { tools } = await client.listTools();
+    for (const name of ['get_scorecard', 'get_player_scores']) {
+      expect(tools.find((tool) => tool.name === name)?.description)
+        .toContain('positions 1–4 are the first team and positions 5–8 are the second team');
+    }
     const response = await client.callTool({ name: 'get_player_scores', arguments: input });
     expect(response.structuredContent).toMatchObject({
       items: [{ id: first.items[0].id, tenthFrame }], nextCursor: first.nextCursor

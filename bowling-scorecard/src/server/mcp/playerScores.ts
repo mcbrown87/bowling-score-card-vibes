@@ -82,7 +82,7 @@ export async function getPlayerScores(userId: string, tenantId: string, input: I
   const last = page[page.length - 1];
   return {
     items: page.map(({ gameIndex, ...row }) => ({
-      ...row, sessionId: null, gameNumber: null, lineupPosition: null
+      ...row, sessionId: null, gameNumber: null, lineupPosition: gameIndex + 1
     })),
     nextCursor: rows.length > pageSize
       ? Buffer.from(JSON.stringify([last.createdAt, last.scorecardId, last.gameIndex])).toString('base64url')

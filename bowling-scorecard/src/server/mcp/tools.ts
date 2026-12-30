@@ -49,6 +49,7 @@ const scoreSelect = {
   isEstimate: true
 } as const;
 const leagueTotals = { teamScore: true, opponentScore: true, teamPoints: true, opponentPoints: true } as const;
+const lineupDescription = 'lineupPosition is the 1-based player position on the scorecard. In an eight-player game, positions 1–4 are the first team and positions 5–8 are the second team.';
 
 export function bowlingServer(userId: string, tenantId: string, origin: string) {
   const server = new McpServer({ name: 'bowling-scorecard', version: '1.0.0' });
@@ -66,7 +67,8 @@ export function bowlingServer(userId: string, tenantId: string, origin: string) 
   })), limit));
 
   server.registerTool('get_scorecard', {
-    ...descriptor, description: 'Read a saved scorecard by ID, including an imageUrl for a signed-in browser. Each complete game has frames 1–9 in frames and frame 10 in tenthFrame, including any bonus rolls.',
+    ...descriptor,
+    description: `Read a saved scorecard by ID, including an imageUrl for a signed-in browser. Each complete game has frames 1–9 in frames and frame 10 in tenthFrame, including any bonus rolls. gameIndex is the zero-based score row index, so lineupPosition is gameIndex + 1. ${lineupDescription}`,
     inputSchema: { id: z.string().min(1).max(100) }
   }, async ({ id }) => {
     const card = await query(prisma.storedImage.findFirst({
@@ -89,13 +91,15 @@ export function bowlingServer(userId: string, tenantId: string, origin: string) 
     if (!card) return { isError: true, content: [{ type: 'text', text: 'Scorecard not found.' }] };
     const { scores, ...summary } = card;
     const imageUrl = new URL(`/api/stored-images/${encodeURIComponent(card.id)}/content`, origin).href;
-    const games = selectLatestScores(scores).map(({ isEstimate, ...game }) => game);
+    const games = selectLatestScores(scores).map(({ isEstimate, ...game }) => ({
+      ...game, lineupPosition: game.gameIndex + 1
+    }));
     return result({ ...summary, imageUrl, games });
   });
 
   server.registerTool('get_player_scores', {
     ...descriptor,
-    description: 'List saved games for a player ID from list_players. Filter by scorecard upload timestamp (inclusive start, exclusive end), optionally restrict to league games, and request frames 1–9 and tenthFrame with includeFrames. Pass nextCursor with the same filters to continue.',
+    description: `List saved games for a player ID from list_players. ${lineupDescription} Use get_scorecard to see the full lineup. Filter by scorecard upload timestamp (inclusive start, exclusive end), optionally restrict to league games, and request frames 1–9 and tenthFrame with includeFrames. Pass nextCursor with the same filters to continue.`,
     inputSchema: playerScoresInput
   }, async (input) => result(await getPlayerScores(userId, tenantId, input)));
 
